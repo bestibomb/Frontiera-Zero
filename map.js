@@ -96,6 +96,7 @@ class Island {
     this.makeMasks();
     this.makeTowns();
     this.makeProps();
+    this.expandWorld();
     this.makeTerrain();
     this.makeAtlas();
   }
@@ -165,7 +166,7 @@ class Island {
     }
   }
   index(x, y) {
-    return (y >> 4) * this.grid + (x >> 4);
+    return Math.floor(y / (this.size / this.grid)) * this.grid + Math.floor(x / (this.size / this.grid));
   }
   water(x, y) {
     return x < 0 || y < 0 || x >= this.size || y >= this.size || !!this.wet[this.index(x, y)];
@@ -354,16 +355,16 @@ class Island {
       }
     }
     for (let i = 0; i < 350; i++) {
-      const xx = this.between(370, 3470),
-        yy = this.between(350, 3450);
+      const xx = this.between(this.size * .096, this.size * .904),
+        yy = this.between(this.size * .091, this.size * .898);
       if (this.free(xx, yy)) return {
         x: xx,
         y: yy
       };
     }
     return {
-      x: 2600,
-      y: 1130
+      x: this.size * .677,
+      y: this.size * .294
     };
   }
   surface(w, h = w) {
@@ -398,130 +399,174 @@ class Island {
   visible(o, v, r = 0) {
     return o.x + (o.w || 0) + r > v.x && o.y + (o.h || 0) + r > v.y && o.x - r < v.x + v.w && o.y - r < v.y + v.h;
   }
-  makeTerrain() {
-    const S = this.size,
-      ratio = .70;
-    this.ground = this.surface(Math.round(S * ratio));
-    const c = this.ground.getContext('2d', {
-      alpha: false
-    });
-    c.scale(ratio, ratio);
-    c.lineJoin = 'round';
-    c.lineCap = 'round';
-    const sea = c.createLinearGradient(0, 0, S, S);
-    sea.addColorStop(0, '#2c6277');
-    sea.addColorStop(.58, '#327d88');
-    sea.addColorStop(1, '#27586e');
-    c.fillStyle = sea;
-    c.fillRect(0, 0, S, S);
-    for (let i = 0; i < 1400; i++) {
-      const x = this.rand() * S,
-        y = this.rand() * S,
-        w = this.between(7, 63);
-      this.stroke(c, [[x, y], [x + w * .21, y - 2], [x + w, y - 2]], this.between(1, 3), i % 4 ? '#428a91' : '#6aa3a0');
+  expandWorld() {
+    const scale = 4;
+    const oldBuildings = this.buildings.map(b => ({x:b.x, y:b.y, w:b.w, h:b.h}));
+    const houseFor = p => oldBuildings.find(b => p.x >= b.x && p.x <= b.x+b.w && p.y >= b.y && p.y <= b.y+b.h);
+    for (const spot of this.lootSpots) {
+      const house = houseFor(spot);
+      if (house) { spot.x += house.x*3; spot.y += house.y*3; }
+      else { spot.x *= scale; spot.y *= scale; }
     }
-    for (const coast of this.coasts) {
-      this.trace(c, coast);
-      for (const [w, col] of [[169, '#418991'], [107, '#54a39d'], [61, '#70b5a4'], [32, '#b9d1ad'], [13, '#ecdfb0']]) {
-        c.strokeStyle = col;
-        c.lineWidth = w;
-        c.stroke();
-      }
-      c.fillStyle = '#87a66e';
-      c.fill();
-      c.save();
-      this.trace(c, coast);
-      c.clip();
-      const turf = c.createLinearGradient(450, 400, 3200, 3200);
-      turf.addColorStop(0, '#81a575');
-      turf.addColorStop(.48, '#a2b579');
-      turf.addColorStop(1, '#88a46e');
-      c.fillStyle = turf;
-      c.fillRect(0, 0, S, S);
-      for (let i = 0; i < 1000 / (coast === this.coasts[0] ? 1 : 4); i++) {
-        const x = this.rand() * S,
-          y = this.rand() * S,
-          rx = this.between(12, 120),
-          ry = this.between(8, 67);
-        const p = [];
-        for (let j = 0; j < 9; j++) {
-          const a = j * Math.PI * 2 / 9,
-            k = this.between(.65, 1.08);
-          p.push([x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k]);
-        }
-        this.fill(c, p, ['#91ac7480', '#7e9f6980', '#b3bc805e', '#72976445'][i % 4]);
-      }
-      this.trace(c, coast);
-      for (const [w, col] of [[103, '#b2b47b'], [73, '#ccb982'], [40, '#dec995'], [9, '#edded0']]) {
-        c.lineWidth = w;
-        c.strokeStyle = col;
-        c.stroke();
-      }
-      c.restore();
-    }
-    const lakes = (rx, ry, col) => this.oval(c, 1940, 1735, rx, ry, col);
-    for (const [w, rx, ry, color] of [[134, 254, 201, '#9bab77'], [115, 244, 191, '#c7bd88'], [100, 235, 182, '#c3d2a7'], [91, 231, 178, '#70b5a6'], [74, 222, 168, '#56a49c'], [47, 209, 155, '#469893']]) {
-      this.stroke(c, this.river, w, color);
-      lakes(rx, ry, color);
-    }
-    for (let i = 0; i < 3100; i++) {
-      const x = this.between(300, 3500),
-        y = this.between(330, 3480),
-        k = this.index(x, y),
-        w = this.between(3, 10);
-      if (this.bareWater[k]) {
-        if (i % 3 === 0) this.stroke(c, [[x, y], [x + w, y - 1], [x + 2 * w, y]], 1.8, '#94c9b991');
-      } else if (i % 2 === 0) {
-        this.stroke(c, [[x - 3, y - 2], [x, y + 1], [x + w * .4, y - 4]], 1.7, '#6f91667f');
-      } else {
-        c.fillStyle = i % 5 ? '#b4c083a8' : '#d7cba0';
-        c.fillRect(x, y, w, 1.8);
-      }
-    }
-    for (const ridge of this.ridges) this.drawRidge(c, ridge);
     for (const b of this.buildings) {
-      const pad = b.style === 'works' ? '#a1a192' : b.style === 'port' ? '#b3af95' : '#bcba94';
-      c.fillStyle = '#8c9a7270';
-      c.fillRect(b.x - 14, b.y - 10, b.w + 32, b.h + 29);
-      c.fillStyle = pad;
-      c.fillRect(b.x - 12, b.y - 12, b.w + 24, b.h + 24);
-      const v = [b.x + b.w / 2, b.y + b.h / 2];
-      let end = [...v];
-      if (b.door === 'N') end[1] -= b.h / 2 + 40;
-      if (b.door === 'S') end[1] += b.h / 2 + 40;
-      if (b.door === 'E') end[0] += b.w / 2 + 40;
-      if (b.door === 'W') end[0] -= b.w / 2 + 40;
-      this.stroke(c, [v, end], 29, pad);
+      const dx=b.x*3, dy=b.y*3;
+      b.x+=dx; b.y+=dy;
+      for (const p of b.parts) { p.x+=dx; p.y+=dy; }
     }
-    this.drawParking(c, 2405, 2365, 187, 44);
-    this.drawParking(c, 657, 2450, 120, 40);
-    this.drawParking(c, 2635, 1290, 114, 49);
-    for (const r of this.roads) {
-      const colors = r.dirt ? ['#84966c', '#b2aa7c', '#c9bc90'] : ['#88916e', '#c5bc9b', '#606d6b'];
-      for (const [w, col] of [[r.w + 14, colors[0]], [r.w + 6, colors[1]], [r.w, colors[2]]]) this.stroke(c, r.p, w, col);
-      if (!r.dirt) {
-        c.setLineDash([12, 18]);
-        this.stroke(c, r.p, 2.4, '#d7cb9e');
-        c.setLineDash([]);
-      } else {
-        c.setLineDash([24, 6, 3, 22]);
-        this.stroke(c, r.p, 2, '#b5a77e');
-        c.setLineDash([]);
+    for (const list of [this.pois,this.props,this.vehicles]) for (const p of list) {
+      const house = list === this.props && houseFor(p);
+      if (house) { p.x+=house.x*3; p.y+=house.y*3; }
+      else { p.x*=scale; p.y*=scale; }
+      if (p.pair) { p.pair.x*=scale; p.pair.y*=scale; }
+    }
+    this.coasts.forEach(poly => poly.forEach(p => {p[0]*=scale; p[1]*=scale;}));
+    this.river.forEach(p => {p[0]*=scale; p[1]*=scale;});
+    for (const road of this.roads) { road.w*=scale; road.p.forEach(p => {p[0]*=scale; p[1]*=scale;}); }
+    for (const h of this.ridges) { h.x*=scale; h.y*=scale; h.rx*=scale; h.ry*=scale; }
+    this.size*=scale;
+    this.chunkSize=512;
+    this.chunkCache=new Map();
+    const extra=[['PIANA DEL VENTO',1350,1470],['FATTORIA DEL SOLE',1800,2650],['CASCINA DORATA',2350,1450],['COLLE DELLE FELCI',2300,3050],['STAZIONE DEL NORD',2130,940],['VILLAGGIO DELLE DUNE',1200,2130]];
+    for (const [name,x,y] of extra) this.pois.push({name,x:x*scale,y:y*scale});
+    for (const poi of this.pois.slice(9)) for (let n=0;n<3;n++) {
+      const x=poi.x+(n-1)*145,y=poi.y+100,w=105,h=82,t=9;
+      if (this.water(x+w/2,y+h/2)) continue;
+      const b={x,y,w,h,door:'S',style:'field',variant:n,parts:[{x,y,w,h:t},{x,y,w:t,h},{x:x+w-t,y,w:t,h},{x,y:y+h-t,w:28,h:t},{x:x+77,y:y+h-t,w:28,h:t}]};
+      this.buildings.push(b); this.lootSpots.push({x:x+w/2,y:y+h/2});
+      this.addProp('chest',x+34,y+34,13,70);
+    }
+    const nearRoad = (x, y, radius) => this.roads.some(road => this.nearLine(x,y,road.p,road.w/2+radius+12));
+    for (const prop of this.props.filter(p => p.solid && (this.roadCell[this.index(p.x,p.y)] || nearRoad(p.x,p.y,p.r)))) {
+      const origin = {x:prop.x,y:prop.y};
+      for (let attempt=0;attempt<400;attempt++) {
+        const angle=this.rand()*Math.PI*2, radius=80+attempt*3;
+        const x=origin.x+Math.cos(angle)*radius, y=origin.y+Math.sin(angle)*radius;
+        if (this.water(x,y) || this.roadCell[this.index(x,y)] || nearRoad(x,y,prop.r) || this.nearHouse(x,y,prop.r+45)) continue;
+        if (this.props.some(other => other!==prop && other.solid && (other.x-x)**2+(other.y-y)**2 < (other.r+prop.r+30)**2)) continue;
+        prop.x=x; prop.y=y; break;
       }
     }
-    this.drawBridges(c);
-    this.drawDocks(c);
-    this.wavelets = [];
-    for (let i = 0; i < 340; i++) {
-      const x = this.rand() * S,
-        y = this.rand() * S;
-      if (this.water(x, y)) this.wavelets.push({
-        x,
-        y,
-        phase: this.rand() * 7,
-        length: this.between(9, 27)
-      });
+    const occupied=new Map(),cell=110;
+    const put=o=>{const key=Math.floor(o.x/cell)+','+Math.floor(o.y/cell); if(!occupied.has(key)) occupied.set(key,[]); occupied.get(key).push(o);};
+    this.props.filter(p=>p.solid).forEach(put);
+    let trees = this.props.filter(p => p.kind === 'tree' || p.kind === 'pine').length;
+    let rocks = this.props.filter(p => p.kind === 'rock').length;
+    const treeTarget = Math.round(trees * 16 * .35), rockTarget = Math.round(rocks * 16 * .25);
+    const clear=(x,y,r)=>{
+      const cx=Math.floor(x/cell),cy=Math.floor(y/cell);
+      for(let j=cy-1;j<=cy+1;j++) for(let i=cx-1;i<=cx+1;i++) for(const p of occupied.get(i+','+j)||[]) if((p.x-x)**2+(p.y-y)**2<(p.r+r+30)**2) return false;
+      return true;
+    };
+    const forests=[[840,1390,330,265],[1070,985,300,220],[1140,2570,220,365],[2050,875,225,230],[2540,1970,210,195],[1890,2785,310,175],[2770,2810,120,220],[3040,2070,216,190]];
+    for(let i=0;i<22000 && (trees < treeTarget || rocks < rockTarget);i++) {
+      const f=forests[i%forests.length], angle=this.rand()*Math.PI*2, radius=Math.sqrt(this.rand());
+      const x=(f[0]+Math.cos(angle)*f[2]*radius)*scale, y=(f[1]+Math.sin(angle)*f[3]*radius)*scale;
+      const stone = trees >= treeTarget || rocks < rockTarget && this.rand() < (rockTarget - rocks) / (treeTarget - trees + rockTarget - rocks);
+      const r=stone?this.between(13,28):this.between(17,29);
+      if(this.water(x,y)||this.roadCell[this.index(x,y)]||nearRoad(x,y,r)||this.nearHouse(x,y,r+45)||!clear(x,y,r)) continue;
+      put(this.addProp(stone?'rock':this.rand()<.62?'pine':'tree',x,y,r,stone?125:90,true));
+      if (stone) rocks++; else trees++;
     }
+    for(const poi of this.pois) {
+      const p=this.safePoint(poi.x+120,poi.y+120);
+      this.vehicles.push({kind:'car',x:p.x,y:p.y,angle:0,hp:310,maxHp:310,fuel:100,speed:0,driver:null});
+      for(let i=0;i<4;i++) this.lootSpots.push(this.safePoint(poi.x+this.between(-220,220),poi.y+this.between(-220,220)));
+    }
+    // Hidden caches use the same interaction and loot rules as the original island.
+    for (const [kind, x, y] of [['bunker', 2200, 800], ['bunker', 1460, 2050], ['secret', 1070, 980], ['secret', 1910, 2800]]) {
+      const p = this.safePoint(x * scale, y * scale);
+      this.addProp(kind, p.x, p.y, kind === 'bunker' ? 21 : 15, kind === 'bunker' ? 290 : 160);
+    }
+    this.buildingGrid = new SpatialGrid(512);
+    for (const b of this.buildings) this.buildingGrid.put(b,b.x,b.y,b.w,b.h);
+    this.makeRoadGraph();
+    this.bridges = [];
+    for (const road of this.roads) for (let i=1;i<road.p.length;i++) {
+      const [x,y]=road.p[i-1], [ex,ey]=road.p[i];
+      const steps=Math.ceil(Math.hypot(ex-x,ey-y)/32);
+      let start=null;
+      for (let j=0;j<=steps;j++) {
+        const t=j/steps, px=x+(ex-x)*t, py=y+(ey-y)*t;
+        const wet=px>=0 && py>=0 && px<this.size && py<this.size && this.bareWater[this.index(px,py)];
+        if (wet && start===null) start=Math.max(0,(j-1)/steps);
+        if ((!wet || j===steps) && start!==null) {
+          this.bridges.push({points:[[x+(ex-x)*start,y+(ey-y)*start],[px,py]],width:road.w});
+          start=null;
+        }
+      }
+    }
+  }
+  makeRoadGraph() {
+    this.roadNodes = [];
+    const connect = (a, b) => {
+      const length = Math.hypot(a.x - b.x, a.y - b.y);
+      a.edges.push({node:b, length});
+      b.edges.push({node:a, length});
+    };
+    for (const road of this.roads) {
+      let previous = null;
+      for (const [x, y] of road.p) {
+        const node = {x, y, edges:[]};
+        this.roadNodes.push(node);
+        if (previous) connect(previous, node);
+        previous = node;
+      }
+    }
+    for (let i=0; i<this.roadNodes.length; i++) for (let j=i+1; j<this.roadNodes.length; j++) {
+      const a=this.roadNodes[i], b=this.roadNodes[j];
+      if (Math.hypot(a.x-b.x,a.y-b.y) <= 220 && !a.edges.some(e => e.node === b)) connect(a,b);
+    }
+  }
+  roadRoute(start, destination) {
+    const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
+    const nearest = p => this.roadNodes.reduce((best,n) => distance(p,n) < distance(p,best) ? n : best);
+    const first=nearest(start), last=nearest(destination);
+    if (distance(start,first)>3000 || distance(destination,last)>3000) return [];
+    const distances=new Map([[first,0]]), previous=new Map(), remaining=new Set(this.roadNodes);
+    while (remaining.size) {
+      let current=null;
+      for (const n of remaining) if (distances.has(n) && (!current || distances.get(n)<distances.get(current))) current=n;
+      if (!current || current===last) break;
+      remaining.delete(current);
+      for (const edge of current.edges) {
+        const cost=distances.get(current)+edge.length;
+        if (cost < (distances.get(edge.node) ?? Infinity)) {distances.set(edge.node,cost); previous.set(edge.node,current);}
+      }
+    }
+    if (!distances.has(last) || distance(start,first)+distances.get(last)+distance(last,destination)>distance(start,destination)*2.5) return [];
+    const result=[];
+    for (let node=last; node; node=previous.get(node)) result.unshift(node);
+    return result;
+  }
+  paintTerrain(c) {
+    const S=this.size;
+    c.fillStyle='#327d88'; c.fillRect(0,0,S,S); c.lineJoin='round'; c.lineCap='round';
+    for(const coast of this.coasts) {this.trace(c,coast); c.strokeStyle='#e0cf9a'; c.lineWidth=72; c.stroke(); c.fillStyle='#91aa74'; c.fill();}
+    for (const [x,y,rx,ry] of [[840,1390,330,265],[1070,985,300,220],[1140,2570,220,365],[2050,875,225,230],[2540,1970,210,195],[1890,2785,310,175],[2770,2810,120,220],[3040,2070,216,190]])
+      this.oval(c,x*4,y*4,rx*4,ry*4,'#769968');
+    for (const [x,y] of [[1800,2650],[2350,1450],[1200,2130]]) {
+      c.fillStyle='#c2b881'; c.fillRect(x*4-340,y*4-230,680,460);
+      c.strokeStyle='#a89d6d'; c.lineWidth=8;
+      for (let row=-180;row<=180;row+=48) this.stroke(c,[[x*4-320,y*4+row],[x*4+320,y*4+row]],8,'#a89d6d');
+    }
+    for(const h of this.ridges) {this.oval(c,h.x,h.y,h.rx,h.ry,h.hue==='warm'?'#a7a483':'#9da98a'); this.oval(c,h.x,h.y,h.rx*.7,h.ry*.7,'#acb197');}
+    this.stroke(c,this.river,368,'#56a49c');
+    this.oval(c,1940*4,1735*4,231*4,178*4,'#56a49c');
+    for(const road of this.roads) {this.stroke(c,road.p,road.w+20,'#c5bc9b'); this.stroke(c,road.p,road.w,road.dirt?'#c9bc90':'#606d6b'); if(!road.dirt){c.setLineDash([48,72]); this.stroke(c,road.p,5,'#d7cb9e'); c.setLineDash([]);}}
+    for (const bridge of this.bridges) {
+      this.stroke(c,bridge.points,bridge.width+16,'#536e69');
+      this.stroke(c,bridge.points,bridge.width,'#a79478');
+    }
+  }
+  makeTerrain() { this.wavelets=[]; }
+  terrainChunk(cx,cy) {
+    const key=cx+','+cy;
+    if(this.chunkCache.has(key)) {const cached=this.chunkCache.get(key); this.chunkCache.delete(key); this.chunkCache.set(key,cached); return cached;}
+    const canvas=this.surface(this.chunkSize),c=canvas.getContext('2d',{alpha:false});
+    c.translate(-cx*this.chunkSize,-cy*this.chunkSize); this.paintTerrain(c);
+    this.chunkCache.set(key,canvas);
+    if(this.chunkCache.size>80) this.chunkCache.delete(this.chunkCache.keys().next().value);
+    return canvas;
   }
   drawRidge(c, m) {
     const warm = m.hue === 'warm';
@@ -626,35 +671,16 @@ class Island {
     dock(2930, 3065, 82, -3.04);
   }
   drawGround(ctx, view, time = 0) {
-    const s = this.size,
-      img = this.ground,
-      scale = img.width / s;
-    const x = Math.max(0, view.x),
-      y = Math.max(0, view.y),
-      r = Math.min(s, view.x + view.w),
-      b = Math.min(s, view.y + view.h);
-    ctx.fillStyle = '#2e677a';
-    ctx.fillRect(view.x, view.y, view.w, view.h);
-    if (r > x && b > y) ctx.drawImage(img, x * scale, y * scale, (r - x) * scale, (b - y) * scale, x, y, r - x, b - y);
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 1.5;
-    for (const wave of this.wavelets) {
-      if (!this.visible(wave, view, 32)) continue;
-      const t = time * .7 + wave.phase,
-        alpha = .19 + .18 * Math.sin(t);
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = '#e3f3d9';
-      const wx = wave.x + Math.sin(t) * 3;
-      ctx.beginPath();
-      ctx.moveTo(wx, wave.y);
-      ctx.quadraticCurveTo(wx + wave.length * .44, wave.y - 2, wx + wave.length, wave.y);
-      ctx.stroke();
-    }
-    ctx.restore();
+    const chunk=this.chunkSize;
+    ctx.fillStyle='#327d88'; ctx.fillRect(view.x,view.y,view.w,view.h);
+    const minX=Math.max(0,Math.floor(view.x/chunk)), minY=Math.max(0,Math.floor(view.y/chunk));
+    const maxX=Math.min(Math.ceil(this.size/chunk)-1,Math.floor((view.x+view.w)/chunk));
+    const maxY=Math.min(Math.ceil(this.size/chunk)-1,Math.floor((view.y+view.h)/chunk));
+    for(let y=minY;y<=maxY;y++) for(let x=minX;x<=maxX;x++) ctx.drawImage(this.terrainChunk(x,y),x*chunk,y*chunk);
   }
   drawBuildings(c, view, actor) {
-    this.buildings.forEach(b => {
+    const nearby = this.buildingGrid.near(view.x + view.w / 2, view.y + view.h / 2, Math.max(view.w, view.h) / 2 + 160);
+    nearby.forEach(b => {
       if (!this.visible(b, view, 12)) return;
       const {
         x,
@@ -781,8 +807,8 @@ class Island {
         alpha: false
       }),
       s = this.atlas.width / this.size;
-    c.drawImage(this.ground, 0, 0, this.atlas.width, this.atlas.height);
     c.scale(s, s);
+    this.paintTerrain(c);
     for (const p of this.props) {
       if (p.kind === 'pine' || p.kind === 'tree') {
         const r = p.r * .82;

@@ -21,4 +21,3 @@ Durante la partita, premi **Tab** per aprire lo zaino, **M** per la mappa ed **E
 | `assets/` | Immagini della lobby, font Barlow Condensed e relativa licenza |
 
 Gli script si caricano nell’ordine indicato in `index.html`. Puoi anche pubblicare la cartella con un hosting statico. Le partite restano locali e il profilo viene salvato dal browser.
-

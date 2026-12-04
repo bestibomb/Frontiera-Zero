@@ -66,22 +66,29 @@ class Storm {
       y: this.y,
       r: this.r
     };
+    const firstRadius = size * .43;
+    const angle = rand(0, tau), offset = size * .04 * Math.sqrt(Math.random());
     this.to = {
-      x: size * .51,
-      y: size * .51,
-      r: size * .40
+      x: this.x + Math.cos(angle) * offset,
+      y: this.y + Math.sin(angle) * offset,
+      r: firstRadius
     };
     this.phase = 1;
-    this.clock = 25;
+    this.clock = 100;
     this.closing = false;
     this.speed = speed;
     this.closed = false;
+    this.duration = this.travelDuration();
+  }
+  travelDuration() {
+    // The farthest point of the current circle has time to reach the next one.
+    return Math.max(26 * this.speed, (this.from.r - this.to.r + dist(this.from, this.to)) * this.speed / 60);
   }
   tick(dt) {
     if (this.closed) return;
     this.clock -= dt * this.speed;
     if (this.closing) {
-      const t = clamp(1 - this.clock / 26, 0, 1);
+      const t = clamp(1 - this.clock / this.duration, 0, 1);
       for (const k of ['x', 'y', 'r']) this[k] = this.from[k] + (this.to[k] - this.from[k]) * t;
     }
     if (this.clock > 0) return;
@@ -105,11 +112,12 @@ class Storm {
         y: this.y + Math.sin(ang) * d,
         r
       };
-      this.clock = Math.max(5, 20 - this.phase * 2);
+      this.duration = this.travelDuration();
+      this.clock = Math.max(20, 70 - this.phase * 8);
       this.closing = false;
     } else {
       this.closing = true;
-      this.clock = 26;
+      this.clock = this.duration;
     }
   }
   outside(a) {
@@ -175,8 +183,8 @@ class Match {
     this.s = this.island.size;
     this.storm = new Storm(this.s, mode === 'custom' ? custom.storm : 1);
     this.bus = {
-      x: 790,
-      y: 2280,
+      x: 3160,
+      y: 9120,
       angle: Math.atan2(-1140, 2330)
     };
     this.player = null;
@@ -239,7 +247,7 @@ class Match {
     }
     if (this.sandbox) {
       for (const a of this.actors) {
-        const p = this.island.safePoint(2350 + rand(-350, 350), 1250 + rand(-370, 370));
+        const p = this.island.safePoint(9400 + rand(-350, 350), 5000 + rand(-370, 370));
         Object.assign(a, p);
         a.state = 'ground';
         a.protect = 2;
@@ -266,7 +274,7 @@ class Match {
         guard.shield = 100;
         guard.hp = 175;
         guard.inv.slots[1] = guard.inv.make('nova');
-        guard.dest = this.island.safePoint(2720, 1150);
+        guard.dest = this.island.safePoint(10880, 4600);
       }
     }
     for (const p of this.island.lootSpots) {
@@ -278,7 +286,11 @@ class Match {
     this.indexActors();
   }
   spawnPoint(a) {
-    if (a.id % this.teamSize === 0 || !this.actors[a.id - a.id % this.teamSize]?.dest) a.dest = this.island.safePoint();else {
+    if (a.id % this.teamSize === 0 || !this.actors[a.id - a.id % this.teamSize]?.dest) {
+      const poi = this.island.pois[Math.floor(a.id / this.teamSize) % this.island.pois.length];
+      a.dest = this.island.safePoint(poi.x + rand(-300, 300), poi.y + rand(-300, 300));
+      a.landAt = clamp(16 * (a.dest.x - 3160) / 9320, 1, 15);
+    } else {
       const lead = this.actors[a.id - a.id % this.teamSize];
       a.dest = this.island.safePoint(lead.dest.x + rand(-60, 60), lead.dest.y + rand(-60, 60));
       a.landAt = lead.landAt + rand(-.15, .15);
@@ -455,8 +467,11 @@ class Match {
     } else {
       const res = a.inv.take(l, swap);
       if (!res.ok) return false;
-      if (res.old) this.drop(a.x + Math.cos(a.angle + 2) * 28, a.y + Math.sin(a.angle + 2) * 28, res.old);
-      if (WEAPONS[l.id]) a.inv.ammo[WEAPONS[l.id].ammo] += Math.ceil(WEAPONS[l.id].mag * .55);
+      if (res.old) this.drop(a.x + Math.cos(a.angle + 2) * 28, a.y + Math.sin(a.angle + 2) * 28, { ...res.old, ammoCollected: true });
+      if (WEAPONS[l.id] && !l.ammoCollected) {
+        a.inv.ammo[WEAPONS[l.id].ammo] += Math.ceil(WEAPONS[l.id].mag * .55);
+        res.item.ammoCollected = true;
+      }
     }
     l.used = true;
     if (a.player) {
@@ -468,7 +483,7 @@ class Match {
   discard(a, i = a.inv.slot) {
     const it = a.inv.slots[i];
     if (!it) return;
-    this.drop(a.x + Math.cos(a.angle) * 33, a.y + Math.sin(a.angle) * 33, it);
+    this.drop(a.x + Math.cos(a.angle) * 33, a.y + Math.sin(a.angle) * 33, { ...it, ammoCollected: true });
     a.inv.slots[i] = null;
     a.task = null;
   }
@@ -524,7 +539,7 @@ class Match {
   dive(a = this.player) {
     if (a.state !== 'bus') return;
     a.state = 'glide';
-    a.glideT = 3.7;
+    a.glideT = 12;
     a.glideEnd = a.player ? null : a.dest;
     if (a.player) {
       this.sound('dive');
@@ -532,7 +547,7 @@ class Match {
         mate.state = 'glide';
         mate.x = a.x;
         mate.y = a.y;
-        mate.glideT = 3.7;
+        mate.glideT = 12;
         mate.glideEnd = this.island.safePoint(a.x + rand(-100, 100), a.y + rand(-100, 100));
       }
     }
@@ -711,7 +726,7 @@ class Match {
     }
     this.tell((src ? src.name : 'Tempesta') + '  ›  ' + a.name);
     this.burst(a, '#ffb479', 9);
-    for (const it of a.inv.slots) if (it) this.drop(a.x + rand(-22, 22), a.y + rand(-22, 22), it);
+    for (const it of a.inv.slots) if (it) this.drop(a.x + rand(-22, 22), a.y + rand(-22, 22), { ...it, ammoCollected: true });
     this.drop(a.x, a.y, {
       id: 'ammo',
       ammo: 'light',
@@ -741,7 +756,7 @@ class Match {
         this.finish(src === this.player, 'Limite eliminazioni raggiunto');
         return;
       }
-      this.respawn(a, this.island.safePoint(2370 + rand(-300, 300), 1250 + rand(-320, 320)));
+      this.respawn(a, this.island.safePoint(9480 + rand(-300, 300), 5000 + rand(-320, 320)));
       return;
     }
     if (a.player) {
@@ -934,10 +949,10 @@ class CombatMatch extends Match {
     if (enemy) this.damage(enemy, 30, a);else if (o) {
       const mat = o.kind === 'rock' ? 'stone' : ['pump', 'vending', 'crate'].includes(o.kind) ? 'metal' : 'wood';
       if (!o.built) {
-        a.mats[mat] += 8;
+        a.mats[mat] += 16;
         if (a.player) {
-          if (mat === 'wood') this.count('wood', 8);
-          this.label(o, '+8 ' + MATNAME[mat], '#ffd28b');
+          if (mat === 'wood') this.count('wood', 16);
+          this.label(o, '+16 ' + MATNAME[mat], '#ffd28b');
         }
       }
       this.crush(o, 41, a);
@@ -1301,7 +1316,8 @@ class Game extends CombatMatch {
       mate = this.teamSize > 1 && this.closest(near, a, 370, b => b !== a && b.alive && b.team === a.team && b.down);
     let foe = this.closest(near, a, radius, b => b.alive && b.team !== a.team && !b.down && b.protect <= 0);
     if (a.lastEnemy?.alive && a.threat > 0 && dist(a, a.lastEnemy) < 650 && !a.lastEnemy.down) foe = a.lastEnemy;
-    const outside = !this.sandbox && dist(a, this.storm) > this.storm.r - 42;
+    const outside = !this.sandbox && (dist(a, this.storm) > this.storm.r - 42 ||
+      dist(a, this.storm.to) > this.storm.to.r - 100 && this.storm.clock < Math.max(15, (dist(a, this.storm.to) - this.storm.to.r) / 85));
     if (mate && !outside && (!foe || dist(a, foe) > 150)) {
       a.goal = mate;
       a.target = null;
@@ -1416,8 +1432,8 @@ class Game extends CombatMatch {
         }
       } else if (a.team === this.player.team && this.player.alive && dist(a, this.player) > 156) a.goal = this.player;else if (!a.goal || a.goal === this.player || a.goal.alive === false || a.goal.used || a.goal.open || dist(a, a.goal) < 47 || Math.random() < .08) {
         const anchor = this.sandbox ? {
-          x: 2360,
-          y: 1250
+          x: 9440,
+          y: 5000
         } : a;
         const p = this.island.safePoint(anchor.x + rand(-340, 340), anchor.y + rand(-340, 340));
         a.goal = p;
@@ -1429,8 +1445,8 @@ class Game extends CombatMatch {
       }
     }
     if (outside) a.goal = {
-      x: this.storm.x + Math.cos(a.id) * this.storm.r * .18,
-      y: this.storm.y + Math.sin(a.id) * this.storm.r * .18
+      x: this.storm.to.x + Math.cos(a.id) * this.storm.to.r * .18,
+      y: this.storm.to.y + Math.sin(a.id) * this.storm.to.r * .18
     };
     if (!a.vehicle && !foe && a.goal && dist(a, a.goal) > 260) {
       const v = this.closest(this.vehicles, a, 90, v => v.hp > 0 && !v.driver && v.fuel > 5 && v.kind !== 'boat');
@@ -1443,10 +1459,22 @@ class Game extends CombatMatch {
   bot(a, dt) {
     a.botWait -= dt;
     if (a.botWait <= 0) {
-      a.botWait = rand(.24, .47);
+      a.botWait = dist(a, this.player) > 2500 ? rand(.8, 1.3) : rand(.24, .47);
       this.botThink(a);
     }
-    const g = a.goal;
+    let g = a.goal;
+    if (g && !a.target && !a.task && dist(a, g) > 900) {
+      if (!a.roadDestination || dist(a.roadDestination, g) > 600 || this.time > (a.routeUntil || 0)) {
+        a.roadDestination = {x:g.x, y:g.y};
+        a.roadRoute = this.island.roadRoute(a, g);
+        a.routeUntil = this.time + 25;
+      }
+      while (a.roadRoute?.length && dist(a, a.roadRoute[0]) < 110) a.roadRoute.shift();
+      if (a.roadRoute?.length) g = a.roadRoute[0];
+    } else {
+      a.roadDestination = null;
+      a.roadRoute = null;
+    }
     let dx = 0,
       dy = 0;
     if (g && dist(a, g) > 16) {
@@ -1476,6 +1504,8 @@ class Game extends CombatMatch {
       if (a.stuckT === undefined) a.stuckT = 0;
       a.stuckT += dt;
       if (a.stuckT > 1.3) {
+        a.roadRoute = null;
+        a.roadDestination = null;
         a.goal = this.island.safePoint(a.x + rand(-150, 150), a.y + rand(-150, 150));
         a.stuckT = 0;
       }
@@ -1490,7 +1520,9 @@ class Game extends CombatMatch {
       dx /= mag;
       dy /= mag;
     }
-    if (input.touchAim != null) a.angle = input.touchAim;else if (input.hasMouse) {
+    if (dialogView === 'inventory') {
+      // The match continues, but inventory pointer movement must not change aim.
+    } else if (input.touchAim != null) a.angle = input.touchAim;else if (input.hasMouse) {
       const p = this.screenWorld(input.mouse.x, input.mouse.y);
       input.aimWorld = p;
       a.angle = this.look(a, p);
@@ -1591,8 +1623,8 @@ class Game extends CombatMatch {
       this.indexActors();
       this.gridT = .095;
     }
-    this.bus.x = 790 + Math.min(1, this.time / 16) * 2330;
-    this.bus.y = 2280 - Math.min(1, this.time / 16) * 1140;
+    this.bus.x = 3160 + Math.min(1, this.time / 16) * 9320;
+    this.bus.y = 9120 - Math.min(1, this.time / 16) * 4560;
     if (!this.sandbox) this.storm.tick(dt);
     this.weather = Math.max(0, (this.weather || 0) - dt);
     if (this.time >= this.nextEvent) {
@@ -1620,8 +1652,8 @@ class Game extends CombatMatch {
         } else if (a.player) {
           const dx = +input.keys.has('KeyD') - input.keys.has('KeyA') + input.stick.x,
             dy = +input.keys.has('KeyS') - input.keys.has('KeyW') + input.stick.y;
-          a.x += dx * 240 * dt;
-          a.y += dy * 240 * dt;
+          a.x += dx * 480 * dt;
+          a.y += dy * 480 * dt;
           if (dx || dy) a.angle = Math.atan2(dy, dx);
         }
         if (a.glideT <= 0) {
@@ -1775,10 +1807,16 @@ function sizeScreen() {
   }
   return w / innerWidth;
 }
-function drawMap(c, island, g = null, labels = true, ping = null) {
+function drawMap(c, island, g = null, labels = true, ping = null, view = null) {
   const w = c.canvas.width,
     h = c.canvas.height;
   c.clearRect(0, 0, w, h);
+  c.save();
+  if (view) {
+    c.translate(w / 2, h / 2);
+    c.scale(view.zoom, view.zoom);
+    c.translate(-view.x * w, -view.y * h);
+  }
   island.drawMap(c, 0, 0, w, h);
   const k = w / island.size,
     ky = h / island.size;
@@ -1801,7 +1839,7 @@ function drawMap(c, island, g = null, labels = true, ping = null) {
     if (g.time < 16 && !g.sandbox) {
       c.save();
       c.setLineDash([3, 5]);
-      line(c, 790 * k, 2280 * ky, 3120 * k, 1140 * ky, '#ffdc94', 1.5);
+      line(c, 3160 * k, 9120 * ky, 12480 * k, 4560 * ky, '#ffdc94', 1.5);
       c.restore();
       dot(c, g.bus.x * k, g.bus.y * ky, 3, '#ffbe72');
     }
@@ -1840,6 +1878,7 @@ function drawMap(c, island, g = null, labels = true, ping = null) {
     c.fill();
     c.restore();
   }
+  c.restore();
 }
 function drawGame(g) {
   const dpr = sizeScreen(),
@@ -1866,8 +1905,9 @@ function drawGame(g) {
   g.island.drawGround(c, view, t);
   g.island.drawBuildings(c, view, f);
   for (const s of g.builds) if (s.hp > 0 && s.kind !== 'wall' && seen(s)) Art.build(c, s);
-  for (const o of g.island.props) {
-    if (o.hp <= 0 || !seen(o) || o.fall > 0) continue;
+  const visibleStatic = g.static.near(g.cam.x, g.cam.y, Math.max(view.w, view.h) / 2 + 160);
+  for (const o of visibleStatic) {
+    if (!o.kind || o.built || o.fixed || !Number.isFinite(o.r) || o.hp <= 0 || !seen(o) || o.fall > 0) continue;
     Art.prop(c, o, t);
   }
   for (const l of g.loot) if (!l.used && seen(l)) Art.loot(c, l, t);
@@ -2046,6 +2086,7 @@ function updateHud(g) {
       if (act) msg = action + ' · ' + act.label;else if (g.time < 28) msg = touchMode() ? 'Trascina per mirare · Fuoco per attaccare' : 'WASD muovi · clic spara · E raccogli · M mappa';
     }
   }
+  if (g.ping) msg = (msg ? msg + ' · ' : '') + 'Indicatore ' + Math.round(dist(a, g.ping)) + ' m';
   $('midprompt').textContent = msg;
   $('midprompt').classList.toggle('visible', !!msg);
   $('hpblock').innerHTML = '<div class="hbox"><b>' + a.name.toUpperCase() + (a.vehicle ? ' · ' + VEHN[a.vehicle.kind] : '') + '</b>' + meter(a.shield, '#46a7d8', '◆ ' + Math.ceil(a.shield)) + meter(a.hp, '#59aa78', '✚ ' + Math.ceil(a.hp)) + meter(a.stamina, '#e1ba64', '', true) + '</div>';
@@ -2060,7 +2101,7 @@ function updateHud(g) {
       if (v) Art.weapon(el.getContext('2d'), v.id, 38, 24, 46, RC[v.rarity]);
     });
   }
-  drawMap(miniCtx, g.island, g, false);
+  drawMap(miniCtx, g.island, g, false, null, {zoom: 7, x: a.x / g.s, y: a.y / g.s});
 }
 function frame(stamp) {
   if (!game) return;
@@ -2161,7 +2202,7 @@ function dialog(view, title, body, kicker = 'CENTRO OPERATIVO', wide = false) {
   document.body.style.overflow = 'hidden';
   icons($('dbody'));
   if (game) {
-    game.paused = true;
+    game.paused = view !== 'inventory';
     resetInput();
   }
   if (prev !== view) {
@@ -2321,14 +2362,41 @@ function openCareer() {
   }
   dialog('career', 'Carriera', html, 'PROFILO RECLUTA');
 }
+let atlasView = {x: .5, y: .5, zoom: 1, dragged: false};
 function openAtlas() {
   let island = game?.island;
   if (!island) {
     if (!mapPreview) mapPreview = new Island(731);
     island = mapPreview;
   }
-  dialog(game ? 'map' : 'atlas', 'Isola di Kairon', '<canvas id="atlas" class="atlas" width="600" height="600" aria-label="Mappa di Kairon"></canvas><p class="soft">Tocca la mappa per segnare la destinazione. ' + (game ? 'Il triangolo bianco indica la tua posizione. Le squadre alleate sono azzurre e i rifornimenti arancioni.' : 'Il segnale sarà visibile al prossimo lancio.') + '</p><div class="row opts">' + button('unping', 'Rimuovi indicatore') + button('close', game ? 'Torna in partita' : 'Torna alla lobby', 'act hot') + '</div>', 'MAPPA TATTICA');
-  drawMap($('atlas').getContext('2d'), island, game, true, atlasPing);
+  dialog(game ? 'map' : 'atlas', 'Isola di Kairon', '<canvas id="atlas" class="atlas" width="600" height="600" aria-label="Mappa di Kairon"></canvas><p class="soft">Trascina per spostare la mappa, usa la rotellina per ingrandire e tocca un punto per segnalarlo.</p><div class="row opts">' + button('unping', 'Rimuovi indicatore') + button('close', game ? 'Torna in partita' : 'Torna alla lobby', 'act hot') + '</div>', 'MAPPA TATTICA');
+  atlasView = {x: .5, y: .5, zoom: 1, dragged: false};
+  const canvas = $('atlas');
+  canvas.style.touchAction = 'none';
+  const redraw = () => drawMap(canvas.getContext('2d'), island, game, true, atlasPing, atlasView);
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => {
+    drag = {x:e.clientX, y:e.clientY, startX:e.clientX, startY:e.clientY};
+    atlasView.dragged = false;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const r = canvas.getBoundingClientRect();
+    atlasView.x = clamp(atlasView.x - (e.clientX-drag.x) / r.width / atlasView.zoom, 0, 1);
+    atlasView.y = clamp(atlasView.y - (e.clientY-drag.y) / r.height / atlasView.zoom, 0, 1);
+    if (Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4) atlasView.dragged = true;
+    drag.x=e.clientX; drag.y=e.clientY;
+    redraw();
+  });
+  canvas.addEventListener('pointerup', () => {drag=null;});
+  canvas.addEventListener('pointercancel', () => {drag=null;});
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    atlasView.zoom = clamp(atlasView.zoom * Math.exp(-e.deltaY * .001), 1, 8);
+    redraw();
+  }, {passive:false});
+  redraw();
 }
 function openPause() {
   if (!game) return;
@@ -2651,15 +2719,16 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   if (e.target === $('overlay')) closeForView();
   if (e.target.id !== 'atlas') return;
+  if (atlasView.dragged) { atlasView.dragged = false; return; }
   const el = e.target,
     r = el.getBoundingClientRect(),
     island = game?.island || mapPreview,
     p = {
-      x: clamp((e.clientX - r.left) / r.width, 0, 1) * island.size,
-      y: clamp((e.clientY - r.top) / r.height, 0, 1) * island.size
+      x: clamp(atlasView.x + ((e.clientX - r.left) / r.width - .5) / atlasView.zoom, 0, 1) * island.size,
+      y: clamp(atlasView.y + ((e.clientY - r.top) / r.height - .5) / atlasView.zoom, 0, 1) * island.size
     };
   if (game) game.ping = p;else atlasPing = p;
-  drawMap(el.getContext('2d'), island, game, true, atlasPing);
+  drawMap(el.getContext('2d'), island, game, true, atlasPing, atlasView);
   audio.play('pickup', 0, .5);
 });
 function onKey(e) {
