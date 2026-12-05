@@ -279,6 +279,12 @@ class GameAudio {
       case 'emote':
         ring([440, 554.37, 659.25, 554.37, 880], 0.103, 0.14);
         break;
+      case 'contract-start':
+        ring([440, 659.25, 880], 0.075, 0.12);
+        break;
+      case 'contract-fail':
+        ring([440, 349.23, 261.63], 0.12, 0.14);
+        break;
       case 'reward':
         ring([523.25, 659.25, 783.99, 1046.5], 0.085, 0.16, 0.46);
         break;

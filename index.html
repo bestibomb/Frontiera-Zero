@@ -28,7 +28,7 @@
   </main>
   <footer class="foot"><div><span class="footbrand">BR<span>//</span>2D</span><span class="buildno">FRONTIERA ZERO <b>·</b> V1.0</span></div><div><button data-action="sound" id="soundbtn"></button><button data-action="controls"><i data-icon="keys"></i> Comandi</button></div></footer>
 </div>
-<section id="arena" hidden aria-label="Campo di gioco"><canvas id="screen" tabindex="0" aria-label="Isola di Kairon"></canvas><div id="matchhud"><div id="worldtop"><button data-action="pause" class="hudbtn" title="Pausa" aria-label="Pausa"><i data-icon="pause"></i></button><span id="phase"></span></div><div id="compass"></div><div id="mapcluster"><button data-action="map" aria-label="Mappa completa"><canvas id="mini" width="172" height="172"></canvas><span>M</span></button><div id="matchcounts"></div></div><div id="feed"></div><div id="objective"></div><div id="midprompt"></div><div id="hpblock"></div><div id="invhud"></div><div id="touch"></div></div></section>
+<section id="arena" hidden aria-label="Campo di gioco"><canvas id="screen" tabindex="0" aria-label="Isola di Kairon"></canvas><div id="matchhud"><div id="worldtop"><button data-action="pause" class="hudbtn" title="Pausa" aria-label="Pausa"><i data-icon="pause"></i></button><span id="phase"></span></div><div id="compass"></div><div id="mapcluster"><button data-action="map" aria-label="Mappa completa"><canvas id="mini" width="172" height="172"></canvas><span>M</span></button><div id="matchcounts"></div></div><div id="feed"></div><div id="objective"></div><section id="contract-tracker" hidden aria-label="Operazioni di Kairon"><small>OPERAZIONI DI KAIRON</small><strong id="contract-title" aria-live="polite"></strong><span id="contract-detail"></span><span id="contract-status"></span><progress id="contract-progress" max="1" value="0" aria-label="Progresso operazione"></progress></section><div id="midprompt"></div><div id="hpblock"></div><div id="invhud"></div><div id="touch"></div></div></section>
 <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dtitle"><header class="dialoghead"><div><div class="smallcap" id="dkicker"></div><h2 id="dtitle"></h2></div><button class="iconbtn" data-action="close" aria-label="Chiudi"><i data-icon="close"></i></button></header><div id="dbody"></div></section></div>
 <div id="toast" role="status"></div>
 <script src="audio.js"></script>
@@ -36,6 +36,7 @@
 <script src="art.js"></script>
 <script src="game-data.js"></script>
 <script src="inventory.js"></script>
+<script src="contracts.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

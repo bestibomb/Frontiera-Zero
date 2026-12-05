@@ -15,3 +15,16 @@
 #dialog:has(#atlas){width:100vw;max-width:none;height:100svh;max-height:none;border:0;border-radius:0}
 #dialog:has(#atlas) #dbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
 #dialog:has(#atlas) .atlas{width:min(100%,calc(100svh - 220px));max-height:calc(100svh - 220px);aspect-ratio:1;object-fit:contain;flex-shrink:1}
+
+#contract-tracker{--operation:#ffd083;position:absolute;top:clamp(145px,27vh,230px);left:14px;width:min(252px,42vw);padding:10px 12px;border:1px solid #ffffff38;border-left:3px solid var(--operation);border-radius:4px;background:#111b23e8;color:#f2eee6;box-shadow:0 6px 24px #0005;font:600 12px var(--mono)}
+#contract-tracker:not([hidden]){display:grid;gap:4px}
+#contract-tracker small,#contract-status{color:var(--operation);font-size:10px}
+#contract-title{font:800 16px var(--display);line-height:1.05}
+#contract-progress{width:100%;height:5px;accent-color:var(--operation)}
+#contract-tracker[data-state=success]{--operation:#87e7b5;animation:operation-feedback .55s ease-out}
+#contract-tracker[data-state=failure]{--operation:#ff997f;animation:operation-feedback .55s ease-out}
+@keyframes operation-feedback{from{transform:translateX(-10px);box-shadow:0 0 22px var(--operation)}to{transform:none}}
+.touchactive #contract-tracker{left:6px;top:clamp(117px,25vh,175px);padding:6px 8px;font-size:10px}
+.touchactive #contract-title{font-size:14px}
+@media (max-height:430px){.touchactive #contract-tracker{left:auto;right:6px;top:106px;max-width:155px}}
+@media (prefers-reduced-motion:reduce){#contract-tracker[data-state]{animation:none}}

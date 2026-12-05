@@ -210,7 +210,6 @@ class Match {
     this.gridT = 0;
     this.cleanupAt = 20;
     this.traveled = 0;
-    this.quest = null;
     this.result = null;
     this.mapEdits = [];
     this.creativeTool = 'build';
@@ -284,6 +283,7 @@ class Match {
     this.cam.x = start.x;
     this.cam.y = start.y;
     this.indexActors();
+    this.operations = new KaironOperations(this);
   }
   spawnPoint(a) {
     if (a.id % this.teamSize === 0 || !this.actors[a.id - a.id % this.teamSize]?.dest) {
@@ -375,15 +375,6 @@ class Match {
   }
   count(k, n = 1) {
     this.tally[k] = (this.tally[k] || 0) + n;
-    if (this.job && !this.job.done && this.job.key === k) {
-      this.job.progress += n;
-      if (this.job.progress >= this.job.goal) {
-        this.job.done = true;
-        this.player.gold += this.job.reward;
-        toast('Contratto completato · +' + this.job.reward + ' monete');
-        this.sound('reward');
-      }
-    }
   }
   tell(msg) {
     this.messages.unshift({
@@ -717,13 +708,9 @@ class Match {
         this.count('kills');
         src.gold += 15;
         this.sound('elim');
-        if (this.quest?.target === a) {
-          src.gold += 75;
-          this.quest.done = true;
-          toast('Taglia completata · +75 monete');
-        }
       }
     }
+    this.operations.eliminate(a, src);
     this.tell((src ? src.name : 'Tempesta') + '  ›  ' + a.name);
     this.burst(a, '#ffb479', 9);
     for (const it of a.inv.slots) if (it) this.drop(a.x + rand(-22, 22), a.y + rand(-22, 22), { ...it, ammoCollected: true });
@@ -800,6 +787,7 @@ class Match {
   bank(complete = false) {
     if (this.saved) return;
     this.saved = true;
+    this.operations.end(complete ? 'Partita conclusa' : 'Partita abbandonata');
     const p = this.player;
     const graded = this.mode !== 'creative' && this.mode !== 'training';
     this.tally.travel += Math.floor(this.traveled);
@@ -813,7 +801,7 @@ class Match {
         profile.s.best = 1;
       }
       if (complete) profile.s.best = profile.s.best ? Math.min(profile.s.best, this.place) : this.place;
-      xp = Math.floor(this.time / 4) + p.kills * 42 + (complete ? 35 : 0) + (this.result?.win ? 160 : 0) + this.tally.chests * 8;
+      xp = this.operations.xp + Math.floor(this.time / 4) + p.kills * 42 + (complete ? 35 : 0) + (this.result?.win ? 160 : 0) + this.tally.chests * 8;
       coins = p.gold + (complete ? 12 : 0) + (this.result?.win ? 65 : 0);
       profile.s.xp += xp;
       profile.s.coins += coins;
@@ -858,6 +846,7 @@ class CombatMatch extends Match {
   canPlace(a, p, kind, mat, level) {
     if (!this.canBuild || !this.sandbox && a.mats[mat] < 10 || this.island.water(p.x, p.y) && kind === 'wall') return false;
     if (p.x < 32 || p.y < 32 || p.x > this.s - 32 || p.y > this.s - 32) return false;
+    if (this.operations?.protects(p)) return false;
     const objects = this.static.near(p.x, p.y, 32);
     for (const o of objects) {
       if (o.built && o.hp > 0 && o.x === p.x && o.y === p.y && o.kind === kind && o.level === level) return false;
@@ -1163,6 +1152,8 @@ class CombatMatch extends Match {
       o: mate,
       label: 'Rianima ' + mate.name
     };
+    const contract = this.operations.interaction(a);
+    if (contract) return contract;
     const opts = [];
     const add = (kind, o, label, bias = 0) => {
       if (o) opts.push({
@@ -1185,12 +1176,11 @@ class CombatMatch extends Match {
       zip: 'Usa la zipline',
       pad: 'Usa trampolino',
       tunnel: 'Percorri il tunnel',
-      npc: 'Accetta una taglia',
       vending: 'Usa distributore',
       van: 'Riavvia i compagni',
       pump: 'Stazione carburante'
     };
-    for (const o of this.static.near(a.x, a.y, 67)) if (names[o.kind] && !(o.fall > 0) && o.hp > 0 && !o.open && dist(a, o) < 67) add(o.kind, o, o.kind === 'npc' && o.x > 1800 ? 'Parla con il ricognitore' : names[o.kind]);
+    for (const o of this.static.near(a.x, a.y, 67)) if (names[o.kind] && !(o.fall > 0) && o.hp > 0 && !o.open && dist(a, o) < 67) add(o.kind, o, names[o.kind]);
     return opts.sort((a, b) => a.d - b.d)[0];
   }
   interact(a = this.player, act = this.nearby(a)) {
@@ -1200,6 +1190,8 @@ class CombatMatch extends Match {
       kind,
       o
     } = act;
+    if (kind === 'contract-terminal') return this.operations.start(a, o);
+    if (kind === 'contract-objective') return this.operations.collect(a, o);
     if (kind === 'loot') {
       if (!this.pickup(a, o, a.player) && a.player) toast('Inventario pieno · seleziona uno slot da scambiare');
       return;
@@ -1264,35 +1256,7 @@ class CombatMatch extends Match {
       return;
     }
     if (!a.player) return;
-    if (kind === 'npc') {
-      if (o.x > 1800) {
-        if (!this.job || this.job.done) {
-          const harvest = Math.random() < .5;
-          this.job = {
-            key: harvest ? 'wood' : 'chests',
-            name: harvest ? 'Recupera legno' : 'Apri forzieri',
-            goal: harvest ? 40 : 2,
-            progress: 0,
-            reward: 40,
-            done: false
-          };
-        }
-        toast(this.job.name + ' · ' + this.job.progress + ' / ' + this.job.goal);
-        return;
-      }
-      if (this.quest && !this.quest.done) {
-        toast('Taglia attiva · ' + this.quest.target.name);
-        return;
-      }
-      const target = pick(this.actors.filter(b => b.alive && b.team !== a.team));
-      if (target) {
-        this.quest = {
-          target,
-          done: false
-        };
-        toast('Taglia accettata · ' + target.name + ' · 75 monete');
-      } else toast('Nessun bersaglio disponibile');
-    } else if (kind === 'vending') openVending();else if (kind === 'pump') toast('Avvicinati con un veicolo per fare rifornimento');
+    if (kind === 'vending') openVending();else if (kind === 'pump') toast('Avvicinati con un veicolo per fare rifornimento');
   }
 }
 
@@ -1350,6 +1314,12 @@ class Game extends CombatMatch {
     }
     if (a.task?.kind === 'heal' || a.task?.kind === 'revive' || a.task?.kind === 'reboot') return;
     a.target = foe;
+    const operationGoal = !outside && !foe && !a.task && this.operations.botGoal(a);
+    if (operationGoal) {
+      if (a.vehicle && dist(a, operationGoal) < 125) this.exitVehicle(a);
+      a.goal = operationGoal;
+      return;
+    }
     if (foe) {
       const d = dist(a, foe);
       let best = -1,
@@ -1701,10 +1671,7 @@ class Game extends CombatMatch {
       p.x += p.vx * t;
       p.y += p.vy * t;
     });
-    if (this.quest && !this.quest.done && !this.quest.target.alive) {
-      this.quest.done = true;
-      this.tell('Bersaglio eliminato');
-    }
+    this.operations.tick(dt);
     if (!this.sandbox && !this.ended) {
       const alive = this.actors.filter(a => a.alive),
         teams = new Set(alive.map(a => a.team));
@@ -1845,7 +1812,7 @@ function drawMap(c, island, g = null, labels = true, ping = null, view = null) {
     }
     for (const a of g.actors) if (a.alive && a.team === g.player.team && !a.player) dot(c, a.x * k, a.y * ky, 3, '#87dfff', '#193946');
     if (g.supply && !g.supply.open) dot(c, g.supply.x * k, g.supply.y * ky, 3.8, '#ffc251', '#41332a');
-    if (g.quest && !g.quest.done) dot(c, g.quest.target.x * k, g.quest.target.y * ky, 6, null, '#fd916b', 2);
+    g.operations.drawMap(c, k, ky, view?.zoom || 1);
     const f = g.focus();
     c.save();
     c.translate(f.x * k, f.y * ky);
@@ -1910,6 +1877,7 @@ function drawGame(g) {
     if (!o.kind || o.built || o.fixed || !Number.isFinite(o.r) || o.hp <= 0 || !seen(o) || o.fall > 0) continue;
     Art.prop(c, o, t);
   }
+  g.operations.drawWorld(c, seen);
   for (const l of g.loot) if (!l.used && seen(l)) Art.loot(c, l, t);
   for (const v of g.vehicles) if (v.hp > 0 && seen(v)) Art.vehicle(c, v, t);
   for (const a of g.actors) {
@@ -2071,7 +2039,8 @@ function updateHud(g) {
     rock: 'Roccia',
     chest: 'Forziere',
     erase: 'Rimuovi'
-  }[g.creativeTool]) + ' · Tab per gli strumenti' : g.mode === 'death' ? 'Primo a 10 · In testa ' + g.actors.reduce((a, b) => a.kills >= b.kills ? a : b).kills + '/10' : [g.quest && !g.quest.done ? 'Taglia · ' + g.quest.target.name : '', g.job && !g.job.done ? g.job.name + ' · ' + g.job.progress + '/' + g.job.goal : ''].filter(Boolean).join(' | ');
+  }[g.creativeTool]) + ' · Tab per gli strumenti' : g.mode === 'death' ? 'Primo a 10 · In testa ' + g.actors.reduce((a, b) => a.kills >= b.kills ? a : b).kills + '/10' : '';
+  g.operations.hud();
   let msg = '';
   const action = touchMode() ? 'Interagisci' : 'E';
   if (a === p && p.alive) {
@@ -2174,7 +2143,7 @@ function syncHome() {
   $('headLevel').textContent = 'LIV. ' + profile.level;
   $('cardpass').textContent = 'Livello ' + profile.level + ' / 100';
   $('xpbar').style.width = (profile.level === 100 ? 100 : s.xp % 300 / 3) + '%';
-  $('cardmission').textContent = quests.slice(0, 3).filter(([k, n]) => (s.quests[0].values[k] || 0) >= n).length + ' / 3 giornaliere';
+  $('cardmission').textContent = quests.filter(([k, n], i) => questPeriod(i) === 0 && (s.quests[0].values[k] || 0) >= n).length + ' / ' + quests.filter((_, i) => questPeriod(i) === 0).length + ' giornaliere';
   $('cardskin').textContent = COS.skin[s.equip.skin][0];
   $('modeval').textContent = m[1];
   $('modehint').textContent = m[2];
@@ -2259,7 +2228,7 @@ function openSettings() {
   const s = profile.status;
   dialog('settings', 'Impostazioni', '<h3 class="titleline">Grafica e audio</h3>' + settingSelect('Qualità grafica', 'quality', ['Bassa', 'Media', 'Alta', 'Ultra'], s.quality) + '<label class="setting">Volume <input type="range" min="0" max="1" step=".01" data-setting="volume" value="' + s.volume + '"></label>' + checkbox('Musica della lobby', 'music', s.music) + checkbox('Effetti sonori', 'sfx', s.sfx) + '<h3 class="titleline">Controlli e mappa</h3>' + settingSelect('Controlli touch', 'touch', ['Auto', 'Attivi', 'Disattivi'], s.touch) + checkbox('Joystick a destra', 'left', s.left) + '<label class="setting">Dimensione pulsanti touch<input type="range" min=".8" max="1.35" step=".05" data-setting="buttons" value="' + s.buttons + '"></label><label class="setting">Colore indicatore mappa<input type="color" data-setting="marker" value="' + s.marker + '"></label>' + button('controls', 'Visualizza comandi'), 'PREFERENZE');
 }
-const controls = [['W A S D', 'Movimento'], ['Mouse', 'Mira'], ['Clic sinistro', 'Attacco / usa / costruisci'], ['Clic destro', 'Mira precisa e camminata'], ['Shift', 'Sprint'], ['Ctrl', 'Accovacciati'], ['Shift + Ctrl', 'Scivolata in corsa'], ['Spazio', 'Lancio, salto, scavalcamento'], ['Spazio + movimento', 'Arrampicata in montagna'], ['E', 'Interagisci / sali / scendi'], ['R', 'Ricarica / ruota struttura'], ['Q', 'Costruzioni'], ['Z X C V', 'Muro / suolo / rampa / tetto'], ['G', 'Cambia materiale'], ['F', 'Muro / porta / finestra'], ['1–5', 'Seleziona slot'], ['6', 'Piccone'], ['Tab', 'Zaino ed editor creativo'], ['M', 'Mappa e indicatore'], ['B', 'Emote'], ['Rotella', 'Zoom'], ['Esc', 'Pausa / chiudi']];
+const controls = [['W A S D', 'Movimento'], ['Mouse', 'Mira'], ['Clic sinistro', 'Attacco / usa / costruisci'], ['Clic destro', 'Mira precisa e camminata'], ['Shift', 'Sprint'], ['Ctrl', 'Accovacciati'], ['Shift + Ctrl', 'Scivolata in corsa'], ['Spazio', 'Lancio, salto, scavalcamento'], ['Spazio + movimento', 'Arrampicata in montagna'], ['E', 'Interagisci / accetta operazione / sali / scendi'], ['R', 'Ricarica / ruota struttura'], ['Q', 'Costruzioni'], ['Z X C V', 'Muro / suolo / rampa / tetto'], ['G', 'Cambia materiale'], ['F', 'Muro / porta / finestra'], ['1–5', 'Seleziona slot'], ['6', 'Piccone'], ['Tab', 'Zaino ed editor creativo'], ['M', 'Mappa e indicatore'], ['B', 'Emote'], ['Rotella', 'Zoom'], ['Esc', 'Pausa / chiudi']];
 function openControls() {
   dialog('controls', 'Comandi', '<div class="ctrlgrid">' + controls.map(c => '<div><span>' + c[1] + '</span><kbd>' + c[0] + '</kbd></div>').join('') + '</div><h3 class="titleline">Touch</h3><p class="soft">Usa il joystick per muoverti. Trascina sul campo per mirare oppure tieni premuto Fuoco e trascina per orientare il tiro. Tocca uno slot per equipaggiarlo. Il menu ✦ raccoglie gli altri comandi.</p>', 'GUIDA DI CAMPO', true);
 }
@@ -2322,8 +2291,9 @@ function openMissions() {
   for (let j = 0; j < 2; j++) {
     const q = profile.s.quests[j];
     html += '<h3 class="titleline">' + (j ? 'Settimanali' : 'Giornaliere') + '</h3>';
-    for (let i = j * 3; i < j * 3 + 3; i++) {
-      const [key, max, name, reward] = quests[i],
+    for (const [i, quest] of quests.entries()) {
+      if (questPeriod(i) !== j) continue;
+      const [key, max, name, reward] = quest,
         v = Math.min(max, Math.floor(q.values[key] || 0)),
         done = q.claimed[i];
       html += '<div class="missionrow"><div><b>' + name + '</b><div class="bar"><i style="width:' + v / max * 100 + '%"></i></div><small>' + v + ' / ' + max + ' · ' + reward + ' monete</small></div><button class="act ' + (v >= max && !done ? 'hot' : '') + '" data-claim="' + i + '" ' + (v < max || done ? 'disabled' : '') + '>' + (done ? 'Riscossa' : v >= max ? 'Riscuoti' : 'In corso') + '</button></div>';
@@ -2355,6 +2325,10 @@ function openCareer() {
   }, careerTab, 'career');
   if (careerTab === 'stats') {
     html += '<div class="grid3">' + [['Vittorie', st.wins], ['Eliminazioni', st.kills], ['Partite concluse', st.games], ['Miglior piazzamento', s.best ? '#' + s.best : '—'], ['Livello pass', profile.level], ['Punti arena', s.arena]].map(([k, v]) => '<div class="box"><div class="bigvalue">' + v + '</div><small>' + k + '</small></div>').join('') + '</div>';
+    html += '<h3 class="titleline">Operazioni di Kairon</h3><div class="grid3">' +
+      [['Accettate', st.contractsStarted], ['Completate', st.contractsCompleted], ['Fallite', st.contractsFailed],
+        ...KAIRON_TYPES.map(type => [type.name, st['operation_' + type.id]])].map(([label, total]) =>
+        '<div class="box"><div class="bigvalue">' + (total || 0) + '</div><small>' + label + '</small></div>').join('') + '</div>';
   } else {
     const hist = s.history.slice().sort((a, b) => a.rank - b.rank || b.kills - a.kills || b.xp - a.xp);
     html += '<p class="soft">I tuoi risultati su questo dispositivo, ordinati per piazzamento ed eliminazioni.</p><div class="tableline"><b>Partita</b><b>Posizione</b><b>Eliminazioni</b></div>' + hist.map(a => '<div class="tableline"><span>' + a.mode + ' · ' + a.date + '</span><span>#' + a.rank + '</span><span>' + a.kills + '</span></div>').join('');
@@ -2369,7 +2343,7 @@ function openAtlas() {
     if (!mapPreview) mapPreview = new Island(731);
     island = mapPreview;
   }
-  dialog(game ? 'map' : 'atlas', 'Isola di Kairon', '<canvas id="atlas" class="atlas" width="600" height="600" aria-label="Mappa di Kairon"></canvas><p class="soft">Trascina per spostare la mappa, usa la rotellina per ingrandire e tocca un punto per segnalarlo.</p><div class="row opts">' + button('unping', 'Rimuovi indicatore') + button('close', game ? 'Torna in partita' : 'Torna alla lobby', 'act hot') + '</div>', 'MAPPA TATTICA');
+  dialog(game ? 'map' : 'atlas', 'Isola di Kairon', '<canvas id="atlas" class="atlas" width="600" height="600" aria-label="Mappa di Kairon"></canvas><p class="soft">Trascina per spostare la mappa, usa la rotellina per ingrandire e tocca un punto per segnalarlo.' + (game?.operations.enabled ? ' I simboli ! indicano i terminali disponibili. I simboli dorati evidenziano l’operazione attiva.' : '') + '</p><div class="row opts">' + button('unping', 'Rimuovi indicatore') + button('close', game ? 'Torna in partita' : 'Torna alla lobby', 'act hot') + '</div>', 'MAPPA TATTICA');
   atlasView = {x: .5, y: .5, zoom: 1, dragged: false};
   const canvas = $('atlas');
   canvas.style.touchAction = 'none';
@@ -2662,9 +2636,10 @@ document.addEventListener('click', e => {
   }
   if (d.claim !== undefined) {
     profile.refresh();
-    const i = +d.claim,
-      [k, n,, reward] = quests[i],
-      q = profile.s.quests[Math.floor(i / 3)];
+    const i = +d.claim;
+    if (!Number.isInteger(i) || !quests[i]) return;
+    const [k, n,, reward] = quests[i],
+      q = profile.s.quests[questPeriod(i)];
     if (!q.claimed[i] && (q.values[k] || 0) >= n) {
       q.claimed[i] = true;
       profile.s.coins += reward;

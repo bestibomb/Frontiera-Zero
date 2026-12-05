@@ -53,7 +53,7 @@ const CAT = {
   glider: 'Deltaplani',
   emote: 'Emote'
 };
-const METRICS = ['kills', 'chests', 'wood', 'travel', 'games', 'wins', 'builds', 'revives'];
+const METRICS = ['kills', 'chests', 'wood', 'travel', 'games', 'wins', 'builds', 'revives', 'contractsStarted', 'contractsCompleted', 'contractsFailed'];
 function periods() {
   const n = new Date();
   const day = n.getFullYear() + '-' + (n.getMonth() + 1) + '-' + n.getDate();
@@ -61,7 +61,11 @@ function periods() {
   monday.setDate(n.getDate() - (n.getDay() + 6) % 7);
   return [day, monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate()];
 }
-const quests = [['chests', 3, 'Apri 3 forzieri', 75], ['travel', 900, 'Percorri 900 metri', 50], ['kills', 3, 'Elimina 3 avversari', 100], ['games', 5, 'Completa 5 partite', 150], ['builds', 20, 'Posiziona 20 costruzioni', 160], ['wins', 2, 'Vinci 2 partite', 220]];
+const quests = [['chests', 3, 'Apri 3 forzieri', 75], ['travel', 900, 'Percorri 900 metri', 50], ['kills', 3, 'Elimina 3 avversari', 100], ['games', 5, 'Completa 5 partite', 150], ['builds', 20, 'Posiziona 20 costruzioni', 160], ['wins', 2, 'Vinci 2 partite', 220],
+  ['contractsCompleted', 1, 'Completa un’Operazione di Kairon', 85],
+  ['contractsCompleted', 6, 'Completa 6 Operazioni di Kairon', 260]];
+// Mission IDs are persisted in existing saves. Keep their indexes stable.
+const questPeriod = index => index < 3 || index === 6 ? 0 : 1;
 class Profile {
   constructor() {
     let saved;
