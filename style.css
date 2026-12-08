@@ -28,3 +28,9 @@
 .touchactive #contract-title{font-size:14px}
 @media (max-height:430px){.touchactive #contract-tracker{left:auto;right:6px;top:106px;max-width:155px}}
 @media (prefers-reduced-motion:reduce){#contract-tracker[data-state]{animation:none}}
+
+
+/* Azioni secondarie dello schieramento */
+.launch-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.launch-shortcuts button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:5px;border:1px solid #424750;border-radius:4px;background:#252a32;color:var(--ink);font-size:clamp(11px,1.8vw,13px);font-weight:650}
+.launch-shortcuts button i{color:var(--orange2)}

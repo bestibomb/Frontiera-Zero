@@ -306,6 +306,7 @@ function action(k) {
   if (k === 'resume') return closeDialog();
   if (k === 'modes') return openModes();
   if (k === 'play') return startGame();
+  if (k === 'training' && !game) return startGame(null, 'training');
   if (k === 'again') return startGame(game?.customMap || null, game?.mode);
   if (AscentUI.action(k)) return;
   if (k === 'atlas' || k === 'map') return openAtlas();
