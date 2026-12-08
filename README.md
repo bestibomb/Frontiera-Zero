@@ -69,5 +69,6 @@ La chiusura della tempesta può rendere impraticabile un obiettivo. Le operazion
 | Località, ambienti verticali, pericoli e dispositivi | `frontier.js` |
 | Lobby, menu e transizioni della partita | `game.js`, `style.css`, `tools.css` |
 
-La simulazione avanza a passi di 1/60 s. Collisioni, IA, Operazioni e replay usano il tempo della partita. Canvas e HUD si aggiornano dal ciclo di presentazione. Il terreno è memorizzato in tasselli con cache limitata, con una superficie d'insieme per le inquadrature più ampie. Il renderer cerca oggetti, edifici e bottino nell'area visibile. I bot mantengono le frequenze decisionali differenziate e riusano percorsi del grafo stradale. Proiettili ed effetti continuano a usare i pool preesistenti.
+# Progetto Open-Source in continuo sviluppo
+# Aperto a TUTTI per Modifiche.
 
