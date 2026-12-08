@@ -1,0 +1,44 @@
+#diagnostics {
+  position: absolute;
+  z-index: 3;
+  top: 24%;
+  left: 12px;
+  max-width: min(565px, 90vw);
+  padding: 8px 11px;
+  background: #10171ee8;
+  color: #d4f5ff;
+  font: 12px/1.5 monospace;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+.range-control { display: flex; align-items: center; gap: 8px; }
+.range-control output { min-width: 3ch; text-align: right; }
+.setting .range-control input[type="range"] { width: min(160px, 30vw); max-width: none; }
+
+.map-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.map-editor canvas, .replay-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #536a73;
+  border-radius: 4px;
+  background: #327d88;
+}
+.map-editor canvas { touch-action: manipulation; cursor: crosshair; }
+.map-editor input, .map-editor select { max-width: 62%; min-width: 0; }
+.map-editor .row, .replay-toolbar { flex-wrap: wrap; }
+.replay-record { margin-bottom: 10px; }
+.replay-toolbar { gap: 10px; align-items: center; margin-top: 8px; }
+.replay-canvas { touch-action: none; }
+#replay-time { flex: 1; min-width: 0; margin-inline: 10px; }
+#replay-event { white-space: normal; }
+.foot button { white-space: nowrap; }
+
+@media (max-width: 680px) {
+  .map-editor { grid-template-columns: 1fr; }
+  .foot > div { flex-wrap: wrap; }
+}
