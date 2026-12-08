@@ -108,7 +108,7 @@ function inventoryClick(e) {
   if (command === 'drop' && item) {
     const count = CONSUM[item.id] ? amount : 1;
     if (!Number.isInteger(count) || count < 1 || count > item.n) return toast('Quantità non valida');
-    game.drop(a.x + Math.cos(a.angle) * 33, a.y + Math.sin(a.angle) * 33, { ...item, n: count, ammoCollected: true });
+    game.drop(a.x + Math.cos(a.angle) * 33, a.y + Math.sin(a.angle) * 33, { ...item, n: count, ammoCollected: true }, a.layer);
     item.n -= count;
     if (!item.n) a.inv.slots[invSlot] = null;
     a.task = null;
@@ -118,7 +118,7 @@ function inventoryClick(e) {
   if (ammo || mat) {
     const store = ammo ? a.inv.ammo : a.mats, key = ammo || mat;
     if (!Number.isInteger(amount) || amount < 1 || amount > store[key]) return toast('Quantità non valida');
-    game.drop(a.x + Math.cos(a.angle) * 33, a.y + Math.sin(a.angle) * 33, ammo ? { id: 'ammo', ammo: key, n: amount } : { id: 'materials', mat: key, n: amount });
+    game.drop(a.x + Math.cos(a.angle) * 33, a.y + Math.sin(a.angle) * 33, ammo ? { id: 'ammo', ammo: key, n: amount } : { id: 'materials', mat: key, n: amount }, a.layer);
     store[key] -= amount;
   }
   if (command || ammo || mat) { lastHud = ''; updateHud(game); openInventory(); }

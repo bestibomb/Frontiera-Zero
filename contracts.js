@@ -73,7 +73,7 @@ class KaironOperations {
   }
 
   ready(a) {
-    return a.alive && !a.down && a.state === 'ground' && !a.vehicle && a.task?.kind !== 'zip';
+    return !a?.layer && a.alive && !a.down && a.state === 'ground' && !a.vehicle && a.task?.kind !== 'zip';
   }
 
   offer(terminal) {

@@ -92,6 +92,7 @@ const Art = (() => {
     c.drawImage(sprite.canvas, x - sprite.w * scale / 2, y - sprite.h * scale / 2, sprite.w * scale, sprite.h * scale);
   }
   function shadow(c, x, y, rx, ry) {
+    if (!profile.status.shadows) return;
     oval(c, x + 3, y + 4, rx, ry, 'rgba(20,36,49,.24)');
   }
   function visor(c, x, y, s, trim) {
@@ -365,13 +366,20 @@ const Art = (() => {
       visor(c, 0, -4, .92, '#ffcb71');
     } else chest(c, 'crate', false);
   }
+  function grass(c, x, y, size = 1) {
+    c.drawImage(cached('grass', 20, 15, ctx => {
+      shape(ctx, [-7, 4, -8, -3, -3, 2, -2, -5, 1, 1, 7, -4, 4, 5], '#677f55');
+      line(ctx, [-3, 4, -2, 0, 0, 5, 4, 0], '#8ca16c', 1);
+    }).canvas, x - 10 * size, y - 7 * size, 20 * size, 15 * size);
+  }
   function prop(c, o, time = 0) {
+    if (o.kind === 'bush') return grass(c, o.x, o.y, o.r / 10);
     const kind = o.kind || o.type,
       v = ((Math.floor(o.x * .17) + Math.floor(o.y * .31)) % 4 + 4) % 4;
     const open = !!o.open,
       scale = (Number(o.r) || 22) / 23;
     const varied = ['tree', 'pine', 'rock'].includes(kind) ? v : 0;
-    const sprite = cached('prop/' + kind + '/' + varied + '/' + open, 82, 82, ctx => {
+    const sprite = cached('prop/' + Number(profile.status.shadows) + '/' + kind + '/' + varied + '/' + open, 82, 82, ctx => {
       if (kind === 'pine') conifer(ctx, v);else if (kind === 'tree') broadleaf(ctx, v);else if (kind === 'rock') boulder(ctx, v);else if (['chest', 'supply', 'crate'].includes(kind)) chest(ctx, kind, open);else hardware(ctx, kind, open);
     });
     stamp(c, sprite, o.x, o.y, scale);
@@ -633,6 +641,7 @@ const Art = (() => {
   return {
     actor,
     prop,
+    grass,
     vehicle,
     build,
     loot,
