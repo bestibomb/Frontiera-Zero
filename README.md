@@ -1,12 +1,8 @@
 # Frontiera Zero 1.3 · Ascesa delle Leggende
+# "Progetto Creato Con l'uso di IA"
 
 Frontiera Zero è un Battle Royale 2D offline per browser. L'isola di Kairon ospita bot, costruzioni, veicoli, bottino, Operazioni e progressione locale.
 
-## Avvio
-
-Estrai tutto lo ZIP in una cartella, apri `index.html` in un browser moderno e premi **Gioca**. Il gioco usa i file inclusi in `assets/` e funziona da `file://` oppure su un hosting statico. Per giocare bastano il browser e i file estratti.
-
-**Comandi** mostra le associazioni correnti. Per impostazione iniziale usa **WASD** per muoverti, **Spazio** per lanciarti o saltare, **E** per interagire, **Tab** per lo zaino, **M** per la mappa ed **Esc** per la pausa. Puoi cambiare le associazioni, le preferenze touch, la sensibilità del mouse e la zona morta del controller. I controller con mappatura standard usano lo stick sinistro per muoversi, il destro per mirare e **Start** per la pausa.
 
 ## Carriera e stagioni
 
@@ -75,17 +71,3 @@ La chiusura della tempesta può rendere impraticabile un obiettivo. Le operazion
 
 La simulazione avanza a passi di 1/60 s. Collisioni, IA, Operazioni e replay usano il tempo della partita. Canvas e HUD si aggiornano dal ciclo di presentazione. Il terreno è memorizzato in tasselli con cache limitata, con una superficie d'insieme per le inquadrature più ampie. Il renderer cerca oggetti, edifici e bottino nell'area visibile. I bot mantengono le frequenze decisionali differenziate e riusano percorsi del grafo stradale. Proiettili ed effetti continuano a usare i pool preesistenti.
 
-## Verifiche di sviluppo
-
-Per riprodurre le prove serve Node.js 24 e un browser Chromium con accesso locale a DevTools. Questi strumenti servono alla suite di sviluppo. Il gioco si apre direttamente nel browser.
-
-```sh
-node tests/browser.mjs
-node tests/browser.mjs --browser="/percorso/al/browser" --baseline="/cartella/della/versione/originale" --screenshots="/cartella/risultati"
-```
-
-La suite apre `index.html` da disco in un profilo temporaneo. Verifica le nove modalità, collisioni, costruzioni, combattimento, veicoli, tempesta, bottino, IA, contratti, ricompense, migrazione, importazione ed esportazione del profilo, editor, replay, pausa e diagnostica. Il controller è simulato nella pagina. Il joystick touch e l'accesso a Cripta Nord sono verificati con eventi di input di Chrome DevTools sul layout mobile. Le nuove prove coprono superficie, attraversamenti, porte, caveau, proiettili ed esplosioni separati per livello, navigazione indoor, lava, portali e teleferiche.
-
-La suite Ascesa aggiunge le verifiche di pass e stagioni, economia, salvataggi, telemetria, interfacce e preset. Per il confronto delle prestazioni indica il percorso della versione 1.2 con `--baseline`. Nel contenitore Windows usato per il collaudo, l’opzione `--no-sandbox=1` permette di avviare Chrome headless sui file locali della suite.
-
-Consulta il [CHANGELOG](CHANGELOG.md) per i risultati effettivi, i tempi comparativi e le verifiche ancora da fare.
