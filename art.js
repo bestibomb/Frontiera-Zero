@@ -204,7 +204,7 @@ const Art = (() => {
     withOrigin(c, a.x, a.y - lift, angle, () => {
       if (a.down) c.scale(1.15, .66);else if (a.crouch) c.scale(.86, .87);
       if (a.emote) {
-        const mode = a.player ? profile.s.equip.emote : 0;
+        const mode = a.outfit?.emote ? (a.outfit.emote.legacy?.[1] ?? a.outfit.emote.motion) : 0;
         if (mode === 1) c.rotate(t * 7);else if (mode === 2) c.translate(Math.sin(t * 12) * 3, Math.abs(Math.cos(t * 10)) * -3);else c.rotate(Math.sin(t * 10) * .17);
       }
       oval(c, -3 + feet, -5, 8, 3.8, '#273b47', ink);
@@ -218,8 +218,8 @@ const Art = (() => {
         withOrigin(c, 15 - (a.recoil || 0) * 2, 4, 0, () => {
           if (a.weapon === 'pickaxe') {
             c.rotate(.64);
-            weapon(c, 'pickaxe', 1, 0, 22, a.pickColor || '#bbd6cf');
-          } else if (a.weapon) weapon(c, a.weapon, 1, 0, 23, '#839c9f');
+            weapon(c, 'pickaxe', 1, 0, 22, a.outfit?.wraps?.pickaxe?.colors[0] || a.pickColor || '#bbd6cf');
+          } else if (a.weapon) weapon(c, a.weapon, 1, 0, 23, a.outfit?.wraps?.[a.weapon]?.colors[0] || '#839c9f');
         });
         line(c, [0, -8, 6, -9, 10, -4, 14, 1], ink, 6);
         line(c, [1, -8, 6, -8, 10, -3], '#587680', 3.3);
@@ -227,7 +227,7 @@ const Art = (() => {
         line(c, [3, 7, 6, 9, 10, 8], base, 3.5);
         oval(c, 15, 3.8, 2.7, 2.4, '#c7af91', ink, .8);
       }
-      visor(c, -2, 0, .91, opts.player ? '#ffd88a' : '#e5e3b4');
+      visor(c, -2, 0, .91, a.outfit?.skin?.colors[1] || (opts.player ? '#ffd88a' : '#e5e3b4'));
       if (a.down) {
         line(c, [4, -7, 12, -10, 15, -8], base, 3);
         line(c, [3, 6, 12, 9, 17, 8], base, 3);
@@ -565,7 +565,7 @@ const Art = (() => {
       shape(c, [-31, -8, -24, -19, -13, -25, -2, -27, 12, -25, 24, -20, 31, -9, 30, -4, 16, -10, 5, -9, 0, -6, -6, -9, -17, -10, -30, -4], co, ink, 2);
       shape(c, [-28, -9, -23, -17, -15, -22, -9, -24, -15, -12], '#4c777e');
       shape(c, [10, -23, 19, -19, 27, -11, 18, -12], '#405d66');
-      line(c, [-18, -20, -8, -24, 0, -25, 11, -23], '#f8d69e', 1.5);
+      line(c, [-18, -20, -8, -24, 0, -25, 11, -23], a.outfit?.glider?.colors[1] || '#f8d69e', 1.5);
       oval(c, 0, 14, 4, 3, '#405765', ink);
     });
   }

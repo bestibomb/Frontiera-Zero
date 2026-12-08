@@ -277,6 +277,7 @@ class Game extends CombatMatch {
       crouch = key.has('ControlLeft') || key.has('ControlRight') || input.crouch || controllerState.crouch,
       shift = key.has('ShiftLeft') || key.has('ShiftRight') || input.sprint || controllerState.sprint,
       sprinting = shift && mag > .1 && a.stamina > 2 && !a.down && !wet && !crouch && !a.exhausted;
+    a.sprint = sprinting;
     if (sprinting) a.stamina = Math.max(0, a.stamina - dt * 18);else a.stamina = Math.min(100, a.stamina + dt * 13);
     if (a.stamina < 2) a.exhausted = true;
     if (a.stamina > 20) a.exhausted = false;
@@ -426,7 +427,7 @@ class Game extends CombatMatch {
       if (a.down > 0) {
         a.down -= dt;
         if (a.down <= 0) {
-          this.eliminate(a, a.lastEnemy);
+          this.eliminate(a, a.lastEnemy, a.lastAscentShot);
           continue;
         }
       }
@@ -451,7 +452,10 @@ class Game extends CombatMatch {
         }
       } else a.hazardT = 0;
       if (!a.alive || this.ended || a.task?.kind === 'zip') continue;
-      if (a.player) this.playerStep(a, dt);else this.bot(a, dt);
+      if (a.player) {
+        this.playerStep(a, dt);
+        this.ascentJournal.track(this, a, dt);
+      } else this.bot(a, dt);
       this.elevate(a, dt);
     }
     this.shots.tick(dt, (o, t) => this.advanceShot(o, t));

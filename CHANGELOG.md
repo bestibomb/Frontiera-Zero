@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.3 · Ascesa delle Leggende
+
+- Introdotti livello di carriera, PE per evento, riepilogo di fine partita, dieci prestigi volontari e gradi Leggenda Zero oltre il prestigio X. Assist, maestria, esplorazione, boss, segreti, danni e altri contatori provengono dagli eventi della simulazione.
+- Aggiunte le stagioni Frattura Dimensionale e Rotta Zenith. Ogni pass ha 100 livelli principali e 50 bonus, percorso gratuito, Premium in monete virtuali, anteprime, riscossione individuale e cumulativa. L’archivio conserva statistiche e ricompense maturate.
+- Aggiunte maestria da 1 a 50 per tutte le dieci armi, 75 medaglie e 142 titoli nel catalogo a due stagioni. Nuove ricompense per maestria, reputazione delle tre fazioni, Arena competitiva e completamento delle dieci collezioni.
+- Armadietto con anteprima Canvas, ricerca, filtri, preferiti, oggetti nuovi, equipaggiamento casuale e 20 preset. Identità con banner, colore, cornice, emblema, titolo ed effetto. Nuove finiture, scie, animazioni cosmetiche e schermate di schieramento sfruttano il rendering esistente.
+- Negozio con rotazioni deterministiche, sconti giornalieri e settimanali, preventivi per pacchetti parzialmente posseduti, conferma e cronologia. Il profilo registra l’intera transazione di acquisto o riscossione prima di aggiornare l’interfaccia.
+- Carriera con statistiche per modalità, grafico delle partite, record, cronologia filtrabile e collegamento ai replay disponibili. L’Arena presenta una graduatoria personale locale da Bronzo I a Leggenda, con promozioni, retrocessioni e ricompense stagionali.
+- Schema 3 con migrazione dei profili originali e degli schemi 1 e 2, copia prima della migrazione, recupero, validazione e conservazione dei progressi storici. La migrazione conserva anche le coordinate creative oltre i limiti dell’isola 1.1.
+
+### File aggiunti
+
+- `ascent-data.js` contiene cataloghi, curve, stagioni, rarità, prezzi e ricompense.
+- `ascent.js` consolida progressione, economia, statistiche e stagioni.
+- `ascent-match.js` rileva gli eventi dell’avatar e risolve l’equipaggiamento cosmetico.
+- `ascent-ui.js` e `ascent.css` implementano i menu e le anteprime.
+- `tests/ascent.js` verifica i nuovi sistemi nel browser.
+- `GUIDA-PROGRESSIONE.md` documenta economia, stime e configurazione.
+
+### File aggiornati
+
+- `profile.js`, `index.html` e `game.js` integrano salvataggio, caricamento e menu.
+- `match.js`, `combat.js`, `simulation.js` e `frontier.js` integrano registrazione delle partite, eventi di combattimento, movimento ed esplorazione.
+- `art.js` e `renderer.js` applicano e disegnano i cosmetici.
+- `tests/browser.mjs` e `tests/regression.js` aggiornano il collaudo desktop, le prove touch e la verifica della migrazione.
+- `README.md` e `CHANGELOG.md` documentano la versione.
+
+### Collaudo
+
+32 prove superate in Chrome Headless 158 su Windows, partendo da `file://` con un profilo temporaneo. Le 19 verifiche ereditate coprono modalità, combattimento, bot, mappa, costruzioni, veicoli, Operazioni, editor, replay, diagnostica e input. Le 13 verifiche aggiunte coprono cataloghi, migrazione, corruzione, saldo insufficiente, acquisti e riscossioni duplicati, errore di scrittura, due schede, Premium retroattivo, cambio stagione, missioni scadute, prestigio X, telemetria, Arena, preset, cosmetici e navigazione touch a 390 × 844. Tutti gli script hanno superato il controllo sintattico con Node.js 24.
+
+Confronto 1.2 → 1.3 nella stessa suite headless, risoluzione 1280 × 720, rendering software, 100 partecipanti, seed riproducibile e replay disabilitato. Mediana di cinque ripetizioni dopo il riscaldamento.
+
+| Misura | 1.2 · Oltre la Frontiera | 1.3 · Ascesa delle Leggende |
+| --- | ---: | ---: |
+| Simulazione per passo | 0,175 ms | 0,202 ms |
+| Rendering per chiamata | 7,713 ms | 5,573 ms |
+
+### Limiti residui
+
+I profili e il calendario dipendono da dati locali. Le statistiche nuove decorrono dall’aggiornamento. Il motore attuale registra critici, danni e precisione con la risoluzione di combattimento disponibile. I risultati touch provengono dall’emulazione di Chrome. L’autonomia, la fluidità su telefoni fisici e il bilanciamento su molte partite complete restano da misurare.
+
+
 ## 1.2 · Oltre la Frontiera
 
 ### Isola e località

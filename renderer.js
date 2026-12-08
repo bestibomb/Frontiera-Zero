@@ -224,6 +224,17 @@ function drawGame(g, interpolation = 0) {
     });
     c.globalAlpha = 1;
     if (a.state === 'glide') Art.glider(c, a, animationTime);
+    if (a.outfit?.trail && (a.state === 'glide' || a.sprint && a.walk)) {
+      const [color, accent] = a.outfit.trail.colors;
+      const dx = Math.cos(a.angle), dy = Math.sin(a.angle);
+      for (let i = 1; i < 7; i++) {
+        const length = i * 7 + animationTime * 28 % 7;
+        c.globalAlpha = (7 - i) / 9;
+        dot(c, a.x - dx * length + Math.sin(i + animationTime * 9) * dy * 6,
+          a.y - dy * length - Math.sin(i + animationTime * 9) * dx * 6, 4 - i / 2, i % 2 ? color : accent);
+      }
+      c.globalAlpha = 1;
+    }
     if (a.boss || a.down || a.team === g.player.team && !a.player) txt(c, a.down ? '✚ ' + Math.ceil(a.down) : a.name, a.x, a.y - 24, a.boss ? '#ffd27b' : '#a7f1e8');
     if (a.task?.kind === 'heal') {
       const progress = 1 - a.task.t / a.task.total;
@@ -231,7 +242,7 @@ function drawGame(g, interpolation = 0) {
       c.fillStyle = '#75dbaf';
       c.fillRect(a.x - 15, a.y - 25, 30 * progress, 3);
     }
-    if (a.emote > 0) txt(c, ['✦', '★', '♫'][a.player ? profile.s.equip.emote : 0], a.x, a.y - 27, '#ffd77d', 18);
+    if (a.emote > 0) txt(c, a.outfit?.emote?.icon || '✦', a.x, a.y - 27, a.outfit?.emote?.colors[1] || '#ffd77d', 18);
     c.restore();
   }
   for (const s of g.builds) if (sameLayer(s, f) && s.hp > 0 && s.kind === 'wall' && seen(s)) Art.build(c, s);
@@ -350,6 +361,7 @@ function drawGame(g, interpolation = 0) {
     }
     c.restore();
   }
+  AscentUI.screenLoading(c, g, w, h);
 }
 function meter(value, color, label, thin = false) {
   return '<div class="meter ' + (thin ? 'st' : '') + '"><i style="width:' + clamp(value, 0, 100) + '%;background:' + color + '"></i><span>' + label + '</span></div>';

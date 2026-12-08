@@ -462,6 +462,7 @@ function frontierInteract(g, a, o) {
     const p = layer ? dest : g.island.safePoint(dest.x, dest.y);
     if (a.player) {
       (g.discovered ||= new Set()).add(o);
+      if (o.hidden) g.ascentJournal.secrets.add(o.layer ? o.name : o.fromName);
       const reverse = g.island.links.find(other => sameLayer(other, o.pair) && dist(other, o.pair) < 1 && sameLayer(other.pair, o));
       if (reverse) g.discovered.add(reverse);
       g.building = false;
@@ -489,9 +490,13 @@ function frontierInteract(g, a, o) {
     if (o.open) return;
     o.open = true;
     g.scatter(o, o.kind === 'vault' ? 5 : 3, o.quality);
-    if (a.player) g.count('chests');
+    if (a.player) {
+      g.count('chests');
+      g.ascentJournal.secrets.add(o.name);
+    }
     confirm('Deposito recuperato', 'chest');
   } else if (o.kind === 'log' && a.player) {
+    g.ascentJournal.secrets.add(o.name);
     g.tell(o.message);
     confirm(o.message);
   } else if (o.kind === 'workbench' && a.player) {

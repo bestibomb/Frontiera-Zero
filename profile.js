@@ -1,6 +1,7 @@
 const PROFILE_KEY = 'kairon.frontier.v1';
 const PROFILE_BACKUP = PROFILE_KEY + '.backup';
-const PROFILE_VERSION = 2;
+const PROFILE_VERSION = 3;
+const PROFILE_MIGRATION_BACKUP = PROFILE_KEY + '.before-ascent';
 const PROFILE_MAX = 2 * 1024 * 1024;
 const plainRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const amount = value => Number.isFinite(value) && value >= 0 ? Math.min(value, Number.MAX_SAFE_INTEGER) : 0;
@@ -13,7 +14,7 @@ const claimRecord = (data, max) => Object.fromEntries(Object.entries(plainRecord
 function normalizeCreativeMap(data) {
   if (!Array.isArray(data)) return [];
   return data.slice(0, 14000).flatMap(e => {
-    if (!plainRecord(e) || ![e.x, e.y].every(v => Number.isFinite(v) && v >= 0 && v <= 15360)) return [];
+    if (!plainRecord(e) || ![e.x, e.y].every(v => Number.isFinite(v) && v >= 0 && v <= FRONTIER_SIZE)) return [];
     const {op, kind, x, y} = e;
     if (op === 'place' && ['tree', 'rock', 'chest', 'crate'].includes(kind)) return [{op, kind, x, y}];
     if (op === 'remove' && typeof kind === 'string' && /^[a-z]+$/.test(kind)) return [{op, kind, x, y}];
@@ -40,11 +41,11 @@ function normalizeProfile(raw = {}) {
   const savedQuests = {};
   for (const i of [0, 1]) {
     const q = raw.quests?.[i];
-    if (q && typeof q.key === 'string') savedQuests[i] = {
+    if (q && typeof q.key === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(q.key)) savedQuests[i] = {
       key: q.key.slice(0, 24), values: numericRecord(q.values), claimed: claimRecord(q.claimed, quests.length - 1)
     };
   }
-  return {
+  const state = {
     xp: amount(raw.xp), coins: amount(raw.coins), arena: amount(raw.arena), best: amount(raw.best),
     owned, equip, stats, history, claims: claimRecord(raw.claims, 100), quests: savedQuests,
     custom: {
@@ -54,6 +55,8 @@ function normalizeProfile(raw = {}) {
     },
     settings: sanitizeSettings(raw.settings), map: normalizeCreativeMap(raw.map)
   };
+  state.ascent = Ascent.normalize(raw.ascent, state, Date.now(), Object.keys(raw).length > 0);
+  return state;
 }
 
 function decodeProfile(text) {
@@ -61,7 +64,7 @@ function decodeProfile(text) {
   const raw = JSON.parse(text);
   if (!plainRecord(raw)) throw new Error('Salvataggio non valido');
   if (Object.hasOwn(raw, 'version') || Object.hasOwn(raw, 'format')) {
-    if (raw.format !== 'frontiera-zero-profile' || ![1, PROFILE_VERSION].includes(raw.version)) {
+    if (raw.format !== 'frontiera-zero-profile' || ![1, 2, PROFILE_VERSION].includes(raw.version)) {
       throw new Error('Versione del salvataggio non supportata');
     }
     return decodeLegacyProfile(raw.data);
@@ -76,7 +79,7 @@ function decodeLegacyProfile(raw) {
   for (const k of ['xp', 'coins', 'arena', 'best']) {
     if (Object.hasOwn(raw, k) && (!Number.isFinite(raw[k]) || raw[k] < 0)) throw new Error('Valore non valido: ' + k);
   }
-  for (const k of ['settings', 'stats', 'owned', 'equip', 'claims', 'quests', 'custom']) {
+  for (const k of ['settings', 'stats', 'owned', 'equip', 'claims', 'quests', 'custom', 'ascent']) {
     if (Object.hasOwn(raw, k) && !plainRecord(raw[k])) throw new Error('Sezione non valida: ' + k);
   }
   for (const k of ['history', 'map']) {
@@ -89,11 +92,12 @@ class Profile {
   constructor(storage) {
     this.storage = storage;
     this.serialized = null;
+    this.storageBase = null;
     this.recovered = false;
     this.s = normalizeProfile();
     let migrate = false;
     try {
-      const current = storage?.getItem(PROFILE_KEY);
+      const current = this.storageBase = storage?.getItem(PROFILE_KEY) ?? null;
       if (current == null && storage?.getItem(PROFILE_BACKUP)) throw new Error('Profilo principale assente');
       if (current != null) {
         this.s = decodeProfile(current);
@@ -110,12 +114,24 @@ class Profile {
       }
     }
     this.refresh();
-    if (migrate) this.save();
+    if (migrate) {
+      try {
+        if (!storage.getItem(PROFILE_MIGRATION_BACKUP)) storage.setItem(PROFILE_MIGRATION_BACKUP, this.serialized);
+        this.save();
+      } catch {
+        // Il profilo originale resta disponibile quando la quota del browser impedisce la migrazione.
+      }
+    }
   }
-  refresh() {
+  refresh(state = this.s) {
+    Ascent.refresh(state);
     const keys = periods();
+    const periodNumber = value => value.split('-').map(Number).reduce((n, part) => n * 100 + part, 0);
     for (let i = 0; i < 2; i++) {
-      if (this.s.quests[i]?.key !== keys[i]) this.s.quests[i] = {key: keys[i], values: {}, claimed: {}};
+      const prior = state.quests[i];
+      if (!prior || prior.key !== keys[i] && !(periodNumber(prior.key) >= periodNumber(keys[i]))) {
+        state.quests[i] = {key: keys[i], values: {}, claimed: {}};
+      }
     }
   }
   encode(state = this.s) {
@@ -126,9 +142,13 @@ class Profile {
       const payload = this.encode(state);
       if (payload.length > PROFILE_MAX) throw new Error('Profilo troppo grande');
       if (payload !== this.serialized || this.recovered) {
+        if ((this.storage?.getItem(PROFILE_KEY) ?? null) !== this.storageBase) {
+          if (typeof toast === 'function') toast('Profilo aggiornato in un’altra scheda. Ricarica prima di continuare.');
+          return false;
+        }
         if (this.serialized && !this.recovered) this.storage.setItem(PROFILE_BACKUP, this.serialized);
         this.storage.setItem(PROFILE_KEY, payload);
-        this.serialized = payload;
+        this.storageBase = this.serialized = payload;
         this.recovered = false;
       }
       return true;
@@ -143,19 +163,24 @@ class Profile {
     this.refresh();
     return true;
   }
-  count(k, n = 1) {
-    this.refresh();
-    this.s.stats[k] = (this.s.stats[k] || 0) + n;
-    for (const q of Object.values(this.s.quests)) q.values[k] = (q.values[k] || 0) + n;
+  transact(update) {
+    const candidate = structuredClone(this.s);
+    this.refresh(candidate);
+    const now = Math.max(Date.now(), candidate.ascent.latestDay * ASCENT.day);
+    const gained = Ascent.changes();
+    gained.startCoins = candidate.coins;
+    if (!update(candidate, gained, now)) return null;
+    gained.coins = candidate.coins - gained.startCoins;
+    return this.replace(candidate) ? gained : null;
   }
   get level() {
-    return Math.min(100, 1 + Math.floor(this.s.xp / 300));
+    return Ascent.career(this.s).level;
   }
   get status() {
     return this.s.settings;
   }
   color(k) {
-    return COS[k][this.s.equip[k]][1];
+    return Ascent.equipped(this.s, k)?.colors[0] || COS[k][0][1];
   }
 }
 

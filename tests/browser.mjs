@@ -82,7 +82,7 @@ async function benchmark(directory) {
 try {
   chrome = spawn(browser, [
     '--headless=new', '--remote-debugging-port=0', '--no-first-run', '--disable-extensions',
-    '--disable-background-networking', '--user-data-dir=' + temp, 'about:blank'
+    '--disable-background-networking', ...(options['no-sandbox'] !== undefined ? ['--no-sandbox', '--disable-gpu'] : []), '--user-data-dir=' + temp, 'about:blank'
   ], {windowsHide: true, stdio: 'ignore'});
   let spawnError;
   chrome.on('error', error => { spawnError = error; });
@@ -149,6 +149,8 @@ try {
   }
   const tests = await fs.readFile(new URL('./regression.js', import.meta.url), 'utf8');
   const reports = await evaluate(tests);
+  const ascentTests = await fs.readFile(new URL('./ascent.js', import.meta.url), 'utf8');
+  reports.push(...await evaluate(ascentTests));
   console.log('SUPERFICIE ' + await evaluate(`(() => {const a = new Island(731), b = new Island(731,null,true); let prima=0,dopo=0; for(let y=64;y<a.size;y+=128) for(let x=64;x<a.size;x+=128) {prima+=!b.water(x,y); dopo+=!a.water(x,y);} return ((dopo/prima-1)*100).toFixed(1)+'%';})()`));
   for (const result of reports) console.log((result.error ? 'FAIL' : 'PASS') + ' ' + result.name + (result.error ? '\n  ' + result.error : ''));
 
@@ -156,6 +158,10 @@ try {
     await fs.mkdir(options.screenshots, {recursive: true});
     await evaluate('openMapEditor(); void 0');
     await saveScreenshot('editor-desktop');
+    await evaluate("action('pass'); void 0");
+    await saveScreenshot('pass-desktop');
+    await evaluate("action('locker'); void 0");
+    await saveScreenshot('armadietto-desktop');
     await evaluate('closeDialog(); void 0');
   }
   await send('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
@@ -164,6 +170,21 @@ try {
     await evaluate('openSettings(); void 0');
     await saveScreenshot('settings-mobile');
     await evaluate('closeDialog(); void 0');
+  }
+  {
+    const career = await evaluate("(() => {const e = document.querySelector('#primary [data-action=career]'); const r = e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
+    await send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{...career, id: 3}]});
+    await send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await delay(120);
+    assert.equal(await evaluate("dialogView === 'career' && document.documentElement.scrollWidth <= innerWidth"), true, 'Navigazione Carriera su mobile');
+    await evaluate("action('pass'); void 0");
+    assert.equal(await evaluate("$('dbody').scrollWidth <= $('dbody').clientWidth + 1"), true, 'Pass mobile senza overflow');
+    if (options.screenshots) await saveScreenshot('pass-mobile');
+    await evaluate("action('locker'); void 0");
+    assert.equal(await evaluate("$('dbody').scrollWidth <= $('dbody').clientWidth + 1"), true, 'Armadietto mobile senza overflow');
+    if (options.screenshots) await saveScreenshot('armadietto-mobile');
+    await evaluate('closeDialog(); void 0');
+    console.log('PASS Touch Chrome DevTools · navigazione carriera, pass e armadietto');
   }
   await evaluate("profile.status.mode = 'training'; profile.status.touch = 'Attivi'; startGame(); void 0");
   const stick = await evaluate("(() => {const r = document.querySelector('.stick').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()");

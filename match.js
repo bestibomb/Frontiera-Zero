@@ -5,7 +5,8 @@ class Actor {
     this.id = id;
     this.team = team;
     this.player = id === 0;
-    this.name = this.player ? 'Recluta' : nicks[(id - 1) % 20] + ' ' + (1 + Math.floor((id - 1) / 20));
+    this.outfit = this.player ? ascentOutfit(profile.s) : null;
+    this.name = this.player ? (this.outfit.title?.name || 'Recluta') : nicks[(id - 1) % 20] + ' ' + (1 + Math.floor((id - 1) / 20));
     this.hp = 100;
     this.shield = 0;
     this.stamina = 100;
@@ -196,6 +197,7 @@ class Match {
     this.sandbox = ['creative', 'training', 'death'].includes(mode);
     this.canBuild = mode !== 'zero';
     this.time = 0;
+    this.ascentJournal = new AscentJournal(this);
     this.nextEvent = 46;
     this.eventNo = 0;
     this.island = new Island(731, customMap);
@@ -713,21 +715,24 @@ class Match {
       size: 14
     });
   }
-  damage(a, n, src, storm = false) {
+  damage(a, n, src, storm = false, shot = null) {
     if (this.ended || !a.alive || a.state !== 'ground' || a.protect > 0 || this.mode === 'creative' || src && src.team === a.team) return;
     if (a.down) {
+      this.ascentJournal.damage(this, a, Math.min(n, a.down / .23), src, shot);
       a.down -= n * .23;
-      if (a.down <= 0) this.eliminate(a, src || a.lastEnemy);
+      if (a.down <= 0) this.eliminate(a, src || a.lastEnemy, src ? shot : a.lastAscentShot);
       return;
     }
     if (src) {
       a.lastEnemy = src;
+      a.lastAscentShot = shot;
       a.threat = 3;
       a.target = src;
     }
     if (a.task && ['heal', 'revive', 'reboot'].includes(a.task.kind)) a.task = null;
     const shielded = !storm && a.shield > 0,
       used = shielded ? Math.min(n, a.shield) : 0;
+    this.ascentJournal.damage(this, a, Math.min(n, Math.max(0, a.hp) + used), src, shot);
     a.shield -= used;
     a.hp -= n - used;
     if (src?.player) {
@@ -750,11 +755,12 @@ class Match {
         a.task = null;
         this.exitVehicle(a);
         this.tell(a.name + ' a terra');
-      } else this.eliminate(a, src);
+      } else this.eliminate(a, src, shot);
     }
   }
-  eliminate(a, src) {
+  eliminate(a, src, shot = null) {
     if (!a.alive) return;
+    this.ascentJournal.eliminate(this, a, src, shot);
     a.alive = false;
     a.down = 0;
     a.task = null;
@@ -772,6 +778,7 @@ class Match {
     this.recorder?.event(this, 'elimination', message, a.id, src?.id ?? null);
     this.tell(message, false);
     this.burst(a, '#ffb479', 9);
+    if (src?.outfit?.elimination) ascentElimination(this, a, src.outfit.elimination);
     for (const it of a.inv.slots) if (it) this.drop(a.x + rand(-22, 22), a.y + rand(-22, 22), { ...it, ammoCollected: true }, a.layer);
     this.drop(a.x, a.y, {
       id: 'ammo',
@@ -818,6 +825,9 @@ class Match {
     a.alive = true;
     a.hp = 100;
     a.shield = 25;
+    a.ascentContribution = null;
+    a.lastAscentShot = null;
+    a.lastEnemy = null;
     a.protect = 3;
     a.down = 0;
     a.state = 'ground';
@@ -845,42 +855,27 @@ class Match {
   }
   bank(complete = false) {
     if (this.saved) return;
-    this.saved = true;
+    this.completedBank = this.completedBank || complete;
+    complete = this.completedBank;
     this.operations.end(complete ? 'Partita conclusa' : 'Partita abbandonata');
-    const p = this.player;
-    const graded = !this.customMap && this.mode !== 'creative' && this.mode !== 'training';
-    this.tally.travel += Math.floor(this.traveled);
-    let xp = 0,
-      coins = 0;
-    if (graded) {
-      for (const [k, v] of Object.entries(this.tally)) profile.count(k, v);
-      if (complete) profile.count('games');
-      if (this.result?.win) {
-        profile.count('wins');
-        profile.s.best = 1;
+    const eligibleCustom = this.mode !== 'custom' || this.total > this.teamSize && this.time >= 45;
+    const graded = eligibleCustom && !this.customMap && !['creative', 'training'].includes(this.mode);
+    const meaningful = complete || this.time >= 45 || this.tally.kills || this.tally.contractsCompleted ||
+      this.ascentJournal.stats.damage || this.ascentJournal.secrets.size || this.ascentJournal.locations.size;
+    if (graded && meaningful) {
+      const result = profile.transact((state, gained, now) => Ascent.settle(state, this, complete, now, gained));
+      if (!result && !profile.s.ascent.settled.includes(this.ascentJournal.id)) {
+        this.reward = {xp: 0, coins: 0, pending: true};
+        return;
       }
-      if (complete) profile.s.best = profile.s.best ? Math.min(profile.s.best, this.place) : this.place;
-      xp = this.operations.xp + Math.floor(this.time / 4) + p.kills * 42 + (complete ? 35 : 0) + (this.result?.win ? 160 : 0) + this.tally.chests * 8;
-      coins = p.gold + (complete ? 12 : 0) + (this.result?.win ? 65 : 0);
-      profile.s.xp += xp;
-      profile.s.coins += coins;
-      if (this.mode === 'arena') profile.s.arena += p.kills * 6 + (this.result?.win ? 40 : 0);
-      if (complete) {
-        profile.s.history.unshift({
-          mode: MOD[this.mode][1],
-          rank: this.place,
-          kills: p.kills,
-          xp,
-          date: new Date().toLocaleDateString('it-IT')
-        });
-        profile.s.history = profile.s.history.slice(0, 60);
+      this.reward = result ? {...result, xp: result.totalXP, breakdown: result.xp} : {xp: 0, coins: 0};
+    } else {
+      this.reward = {xp: 0, coins: 0};
+      if (!this.customMap && !graded && ['training', 'creative'].includes(this.mode) && this.time >= 1) {
+        profile.transact(state => Ascent.settlePractice(state, this));
       }
     }
-    this.reward = {
-      xp,
-      coins
-    };
-    if (!this.customMap) profile.save();
+    this.saved = true;
     this.recorder?.finish(this, complete);
   }
 }

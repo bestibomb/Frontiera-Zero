@@ -40,7 +40,7 @@
     check(p.s.coins === 75 && p.level === 5 && p.s.claims[3] && p.s.stats.kills === 8 &&
       p.s.quests[0].claimed[0] && p.s.quests[0].values.kills === 2, 'Progressione storica alterata');
     check(p.status.volume === .62 && !p.status.shadows && p.s.equip.skin === 1 && p.s.map[0].kind === 'floor', 'Migrazione incompleta');
-    check(p.save() && JSON.parse(storage.getItem(PROFILE_KEY)).version === 2, 'Schema non migrato');
+    check(p.save() && JSON.parse(storage.getItem(PROFILE_KEY)).version === PROFILE_VERSION, 'Schema non migrato');
     p.s.coins = 99;
     p.save();
     storage.setItem(PROFILE_KEY, '{danneggiato');
@@ -52,7 +52,7 @@
       errors(() => decodeProfile('{"xp":"inf"}')) && errors(() => decodeProfile('{"stats":[]}')), 'Import non valido accettato');
     const roundtrip = decodeProfile(p.encode());
     check(roundtrip.coins === 99 && roundtrip.history[0].rank === 2, 'JSON non simmetrico');
-    check(p.replace({...p.s, settings: defaultSettings()}) && p.s.coins === 99 && p.status.mode === 'solo', 'Reset impostazioni distruttivo');
+    check(recovered.replace({...recovered.s, settings: defaultSettings()}) && recovered.s.coins === 75 && recovered.status.mode === 'solo', 'Reset impostazioni distruttivo');
   });
 
   await test('Esportazione e importazione profilo dai comandi', async () => {

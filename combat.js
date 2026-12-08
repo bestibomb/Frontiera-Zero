@@ -81,7 +81,7 @@ class CombatMatch extends Match {
     this.sound('edit', a);
     if (a.player) toast(['Muro intero', 'Porta aperta', 'Finestra aperta'][s.edit]);
   }
-  crush(o, amount, a) {
+  crush(o, amount, a, shot = null) {
     if (!o || o.fixed || o.hp <= 0) return;
     const destruct = o.built || o.solid || ['chest', 'pump', 'vending', 'bunker', 'secret'].includes(o.kind);
     if (!destruct) return;
@@ -89,7 +89,8 @@ class CombatMatch extends Match {
     this.burst(o, o.kind === 'rock' ? '#bcc0b6' : '#bfa67a', 3);
     if (o.hp <= 0) {
       if (['chest', 'bunker', 'secret'].includes(o.kind) && !o.open) this.scatter(o, 3, 1);
-      if (o.kind === 'pump') this.blast(o, 88, 50, a);
+      if (o.built && a?.player) this.ascentJournal.count('demolished');
+      if (o.kind === 'pump') this.blast(o, 88, 50, a, shot);
       if (o.kind === 'vending') this.drop(o.x, o.y, {
         id: 'coins',
         n: 12
@@ -100,14 +101,14 @@ class CombatMatch extends Match {
       }
     }
   }
-  harvest(a) {
+  harvest(a, shot = null) {
     const p = {
       x: a.x + Math.cos(a.angle) * 40,
       y: a.y + Math.sin(a.angle) * 40
     };
     const o = this.closest(this.static.near(p.x, p.y, 69), p, 64, o => sameLayer(a, o) && !o.fixed && o.hp > 0 && (o.solid || o.built || ['pump', 'chest', 'vending'].includes(o.kind)));
     const enemy = this.closest(this.agents.near(p.x, p.y, 51), p, 44, b => sameLayer(a, b) && b.alive && b.team !== a.team);
-    if (enemy) this.damage(enemy, 30, a);else if (o) {
+    if (enemy) this.damage(enemy, 30, a, false, shot);else if (o) {
       const mat = o.kind === 'rock' ? 'stone' : ['pump', 'vending', 'crate'].includes(o.kind) ? 'metal' : 'wood';
       if (!o.built) {
         a.mats[mat] += 16;
@@ -116,10 +117,10 @@ class CombatMatch extends Match {
           this.label(o, '+16 ' + MATNAME[mat], '#ffd28b');
         }
       }
-      this.crush(o, 41, a);
+      this.crush(o, 41, a, shot);
     } else {
       const v = this.closest(this.vehicles, p, 50, v => !a.layer && v.hp > 0);
-      if (v) this.hitVehicle(v, 36, a);
+      if (v) this.hitVehicle(v, 36, a, shot);
     }
   }
   attack(a, aimFine = false) {
@@ -144,8 +145,9 @@ class CombatMatch extends Match {
     a.cd = w.rate * (a.player ? 1 : 1.55 / this.skill);
     a.emote = 0;
     this.sound(w.id, a, a.player ? .9 : .5);
+    const shot = a.player ? this.ascentJournal.fire(a, w.id) : null;
     if (w.id === 'pickaxe') {
-      this.harvest(a);
+      this.harvest(a, shot);
       a.recoil = .2;
       return;
     }
@@ -164,6 +166,7 @@ class CombatMatch extends Match {
         remaining: w.range,
         life: w.range / vel + .4,
         who: a,
+        ascentShot: shot,
         damage: w.dmg * (1 + .07 * (it.rarity - w.rarity)),
         blast: w.blast,
         kind: w.id,
@@ -179,23 +182,24 @@ class CombatMatch extends Match {
       layer: a.layer
     }, '#ffd998', 2);
   }
-  hitVehicle(v, n, src) {
+  hitVehicle(v, n, src, shot = null) {
+    if (v.hp <= 0) return;
     v.hp -= n;
     if (v.hp <= 0) {
       const rider = v.driver;
       if (rider) this.exitVehicle(rider);
-      this.blast(v, 78, 42, src);
+      this.blast(v, 78, 42, src, shot);
     }
   }
-  blast(p, r, damage, src) {
+  blast(p, r, damage, src, shot = null) {
     this.burst(p, '#ff9944', 18);
     this.burst(p, '#ffde84', 8);
     this.sound('explode', p);
     for (const a of this.agents.near(p.x, p.y, r + 15)) {
       const d = dist(a, p);
-      if (d < r && a.alive && sameLayer(a, p)) this.damage(a, damage * (1 - .58 * d / r), src);
+      if (d < r && a.alive && sameLayer(a, p)) this.damage(a, damage * (1 - .58 * d / r), src, false, shot);
     }
-    for (const o of this.static.near(p.x, p.y, r)) if (sameLayer(p, o) && !o.fixed && o.hp > 0 && dist(o, p) < r) this.crush(o, damage * 1.35, src);
+    for (const o of this.static.near(p.x, p.y, r)) if (sameLayer(p, o) && !o.fixed && o.hp > 0 && dist(o, p) < r) this.crush(o, damage * 1.35, src, shot);
   }
   advanceShot(o, dt) {
     const len = Math.hypot(o.vx, o.vy) * dt,
@@ -206,26 +210,26 @@ class CombatMatch extends Match {
       o.remaining -= len / n;
       const obj = this.blocked(o.x, o.y, 2, o.h, true, o.layer);
       let hit = !!obj;
-      if (obj && !o.blast) this.crush(obj, o.damage, o.who);
+      if (obj && !o.blast) this.crush(obj, o.damage, o.who, o.ascentShot);
       if (!hit) {
         for (const a of this.agents.near(o.x, o.y, 16)) {
           if (!a.alive || !sameLayer(a, o) || a.team === o.who.team || Math.abs(a.height - o.h) > 1.3 || dist(o, a) > 13) continue;
           hit = true;
-          if (!o.blast) this.damage(a, o.damage * (o.crit ? 1.5 : 1), o.who);
+          if (!o.blast) this.damage(a, o.damage * (o.crit ? 1.5 : 1), o.who, false, o.ascentShot);
           break;
         }
       }
       if (!hit) {
         for (const v of this.vehicles) {
           if (!o.layer && v.hp > 0 && v.driver !== o.who && Math.abs(v.x - o.x) < 19 && Math.abs(v.y - o.y) < 15) {
-            this.hitVehicle(v, o.damage, o.who);
+            this.hitVehicle(v, o.damage, o.who, o.ascentShot);
             hit = true;
             break;
           }
         }
       }
       if (hit || o.remaining <= 0) {
-        if (o.blast) this.blast(o, o.blast, o.damage, o.who);
+        if (o.blast) this.blast(o, o.blast, o.damage, o.who, o.ascentShot);
         return false;
       }
     }
@@ -293,7 +297,11 @@ class CombatMatch extends Match {
       v.x = clamp(nx, 22, this.s - 22);
       v.y = clamp(ny, 22, this.s - 22);
       v.fuel -= dt * (v.speed / top) * .85;
-      if (a.player) this.traveled += v.speed * dt / 24;
+      if (a.player) {
+        const meters = v.speed * dt / 24;
+        this.traveled += meters;
+        this.ascentJournal.count('vehicleTravel', meters);
+      }
       if (v.speed > 140) {
         for (const b of this.agents.near(v.x, v.y, 29)) if (b.alive && !b.layer && b.team !== a.team && dist(b, v) < 25) {
           this.damage(b, v.speed * .15, a);
@@ -405,6 +413,7 @@ class CombatMatch extends Match {
       a.gold += 5;
       if (a.player) {
         this.count('chests');
+        if (kind === 'secret') this.ascentJournal.secrets.add('Cassa ' + Math.round(o.x) + ', ' + Math.round(o.y));
         this.sound('chest');
         toast('Bottino scoperto · +5 monete');
       }

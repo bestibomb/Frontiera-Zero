@@ -45,11 +45,7 @@ function syncHome() {
   const s = profile.s,
     m = MOD[s.settings.mode] || MOD.solo;
   $('balance').textContent = s.coins;
-  $('headLevel').textContent = 'LIV. ' + profile.level;
-  $('cardpass').textContent = 'Livello ' + profile.level + ' / 100';
-  $('xpbar').style.width = (profile.level === 100 ? 100 : s.xp % 300 / 3) + '%';
-  $('cardmission').textContent = quests.filter(([k, n], i) => questPeriod(i) === 0 && (s.quests[0].values[k] || 0) >= n).length + ' / ' + quests.filter((_, i) => questPeriod(i) === 0).length + ' giornaliere';
-  $('cardskin').textContent = COS.skin[s.equip.skin][0];
+  AscentUI.home(s);
   $('modeval').textContent = m[1];
   $('modehint').textContent = m[2];
   $('modeicon').innerHTML = iconHTML(m[4]);
@@ -131,109 +127,10 @@ function settingNumber(label, id, val, lo, hi) {
 function checkbox(label, id, val) {
   return '<label class="setting">' + label + '<input type="checkbox" data-setting="' + id + '" ' + (val ? 'checked' : '') + '></label>';
 }
-let category = 'skin',
-  careerTab = 'stats',
-  invSlot = 0,
-  atlasPing = null;
+let invSlot = 0, atlasPing = null;
 function tabs(data, current, key) {
-  return '<div class="tabs">' + Object.entries(data).map(([v, n]) => '<button class="pill ' + (v === current ? 'on' : '') + '" data-' + key + '="' + v + '">' + n + '</button>').join('') + '</div>';
-}
-function portrait() {
-  const el = $('portrait');
-  if (!el) return;
-  const c = el.getContext('2d');
-  const draw = ts => {
-    if (!el.isConnected) return;
-    c.clearRect(0, 0, el.width, el.height);
-    Art.avatar(c, el.width / 2, el.height * .49, el.height * .79, profile.color('skin'), ts / 1000, profile.color('bag'), profile.color('pick'), profile.color('glider'));
-    portraitFrame = requestAnimationFrame(draw);
-  };
-  portraitFrame = requestAnimationFrame(draw);
-}
-function openCos(shop = false) {
-  const s = profile.s,
-    items = COS[category];
-  let body = tabs(CAT, category, 'cat') + '<div class="lockergrid"><canvas id="portrait" class="portrait" width="300" height="320"></canvas><div>' + items.map(([name, color, price], i) => {
-    const owned = s.owned[category].includes(i),
-      equipped = s.equip[category] === i;
-    return '<button class="gearitem ' + (equipped ? 'on' : '') + '" data-gear="' + i + '"><span class="swatch" style="background:' + color + '"></span><b>' + name + '</b><small>' + (equipped ? 'Equipaggiato' : owned ? 'Equipaggia' : shop ? price + ' monete' : 'Sblocca nel negozio · ' + price + ' monete') + '</small></button>';
-  }).join('') + '<p class="soft">Saldo · ' + s.coins + ' monete</p></div></div>';
-  dialog(shop ? 'shop' : 'locker', shop ? 'Negozio oggetti' : 'Armadietto', body, shop ? 'EMPORIO DI KAIRON' : 'EQUIPAGGIAMENTO', true);
-  portrait();
-}
-function gear(i) {
-  const s = profile.s,
-    owned = s.owned[category],
-    price = COS[category][i][2];
-  if (owned.includes(i)) {
-    s.equip[category] = i;
-    audio.play('edit');
-  } else if (dialogView !== 'shop') {
-    openCos(true);
-    return;
-  } else if (s.coins < price) {
-    toast('Servono altre ' + (price - s.coins) + ' monete');
-    return;
-  } else {
-    s.coins -= price;
-    owned.push(i);
-    s.equip[category] = i;
-    audio.play('reward');
-  }
-  profile.save();
-  syncHome();
-  openCos(dialogView === 'shop');
-}
-function openMissions() {
-  profile.refresh();
-  let html = '';
-  for (let j = 0; j < 2; j++) {
-    const q = profile.s.quests[j];
-    html += '<h3 class="titleline">' + (j ? 'Settimanali' : 'Giornaliere') + '</h3>';
-    for (const [i, quest] of quests.entries()) {
-      if (questPeriod(i) !== j) continue;
-      const [key, max, name, reward] = quest,
-        v = Math.min(max, Math.floor(q.values[key] || 0)),
-        done = q.claimed[i];
-      html += '<div class="missionrow"><div><b>' + name + '</b><div class="bar"><i style="width:' + v / max * 100 + '%"></i></div><small>' + v + ' / ' + max + ' · ' + reward + ' monete</small></div><button class="act ' + (v >= max && !done ? 'hot' : '') + '" data-claim="' + i + '" ' + (v < max || done ? 'disabled' : '') + '>' + (done ? 'Riscossa' : v >= max ? 'Riscuoti' : 'In corso') + '</button></div>';
-    }
-  }
-  dialog('missions', 'Missioni', html, 'CONTRATTI DI FRONTIERA');
-}
-function passGift(i) {
-  return i % 10 === 0 ? 100 : 20;
-}
-let passStart = 1;
-function openPass() {
-  const s = profile.s,
-    l = profile.level,
-    per = clamp(s.xp % 300 / 3, 0, 100);
-  let html = '<div class="box"><div class="spread"><strong>Livello ' + l + ' / 100</strong><small>' + s.xp + ' PE totali</small></div><div class="bar"><i style="width:' + (l === 100 ? 100 : per) + '%"></i></div><small>' + (l === 100 ? 'Pass completato' : 300 - s.xp % 300 + ' PE al prossimo livello') + '</small></div><h3 class="titleline">Ricompense · livelli ' + passStart + '–' + (passStart + 9) + '</h3><div class="grid2">';
-  for (let i = passStart; i < passStart + 10; i++) {
-    html += '<button class="tile ' + (i <= l && !s.claims[i] ? 'on' : '') + '" data-pass="' + i + '" ' + (i > l || s.claims[i] ? 'disabled' : '') + '><b>Livello ' + i + '</b><small>' + passGift(i) + ' monete · ' + (s.claims[i] ? 'Riscosso' : i <= l ? 'Riscuoti' : 'Bloccato') + '</small></button>';
-  }
-  html += '</div><div class="row opts">' + button('passprev', 'Precedenti', 'act', passStart === 1 ? 'disabled' : '') + button('passnext', 'Successivi', 'act', passStart === 91 ? 'disabled' : '') + '</div>';
-  dialog('pass', 'Pass battaglia', html, 'STAGIONE 01 · FRONTIERA ZERO');
-}
-function openCareer() {
-  const s = profile.s,
-    st = s.stats;
-  let html = tabs({
-    stats: 'Statistiche',
-    rank: 'Classifica locale'
-  }, careerTab, 'career');
-  if (careerTab === 'stats') {
-    html += '<div class="grid3">' + [['Vittorie', st.wins], ['Eliminazioni', st.kills], ['Partite concluse', st.games], ['Miglior piazzamento', s.best ? '#' + s.best : '—'], ['Livello pass', profile.level], ['Punti arena', s.arena]].map(([k, v]) => '<div class="box"><div class="bigvalue">' + v + '</div><small>' + k + '</small></div>').join('') + '</div>';
-    html += '<h3 class="titleline">Operazioni di Kairon</h3><div class="grid3">' +
-      [['Accettate', st.contractsStarted], ['Completate', st.contractsCompleted], ['Fallite', st.contractsFailed],
-        ...KAIRON_TYPES.map(type => [type.name, st['operation_' + type.id]])].map(([label, total]) =>
-        '<div class="box"><div class="bigvalue">' + (total || 0) + '</div><small>' + label + '</small></div>').join('') + '</div>';
-  } else {
-    const hist = s.history.slice().sort((a, b) => a.rank - b.rank || b.kills - a.kills || b.xp - a.xp);
-    html += '<p class="soft">I tuoi risultati su questo dispositivo, ordinati per piazzamento ed eliminazioni.</p><div class="tableline"><b>Partita</b><b>Posizione</b><b>Eliminazioni</b></div>' + hist.map(a => '<div class="tableline"><span>' + escapeHtml(a.mode) + ' · ' + escapeHtml(a.date) + '</span><span>#' + a.rank + '</span><span>' + a.kills + '</span></div>').join('');
-    if (!hist.length) html += '<p class="soft">Completa la prima partita per entrare in classifica.</p>';
-  }
-  dialog('career', 'Carriera', html, 'PROFILO RECLUTA');
+  return '<div class="tabs">' + Object.entries(data).map(([v, n]) => '<button class="pill ' +
+    (v === current ? 'on' : '') + '" data-' + key + '="' + v + '">' + n + '</button>').join('') + '</div>';
 }
 let atlasView = {x: .5, y: .5, zoom: 1, dragged: false};
 function openAtlas() {
@@ -279,14 +176,7 @@ function openPause() {
   dialog('pause', 'In pausa', html, MOD[game.mode][1].toUpperCase());
 }
 function openResult() {
-  const g = game;
-  if (!g) return;
-  const r = g.result;
-  dialog('result', r.win ? 'Vittoria reale' : 'Partita conclusa', '<div class="box"><div class="bigvalue">#' + g.place + '</div><strong>' + r.reason + '</strong></div><div class="grid3 opts">' + [['Eliminazioni', g.player.kills], ['Esperienza', '+' + g.reward.xp], ['Monete', '+' + g.reward.coins]].map(([n, v]) => '<div class="box"><div class="bigvalue">' + v + '</div><small>' + n + '</small></div>').join('') + '</div><div class="row opts">' + button('leave', 'Torna alla lobby', 'act hot') + button('again', 'Gioca ancora') + (!r.win && !g.sandbox && new Set(g.actors.filter(a => a.alive).map(a => a.team)).size > 1 ? button('spectate', 'Osserva partita') : '') + '</div>', 'RISULTATO · ' + MOD[g.mode][1].toUpperCase());
-}
-function openVending(workbench = false) {
-  const a = game.player;
-  dialog('vending', workbench ? 'Banco armi Orione' : 'Distributore', '<p class="soft">Credito partita · ' + a.gold + ' monete</p><div class="grid2 opts">' + (workbench ? '' : button('buyheal', 'Medikit · 5 monete')) + button(workbench ? 'upgrade-bench' : 'upgrade', 'Potenzia arma attiva · 15 monete') + '</div>', 'OFFICINE DI KAIRON');
+  AscentUI.result(game);
 }
 function resetInput() {
   input.keys.clear();
@@ -306,7 +196,7 @@ function resetInput() {
   document.querySelector('.stick b')?.style.removeProperty('transform');
 }
 function startGame(customMap = null, overrideMode = null) {
-  if (game) leaveGame();
+  if (game && !leaveGame()) return;
   closeDialog(false);
   resetInput();
   audio.unlock();
@@ -336,10 +226,11 @@ function startGame(customMap = null, overrideMode = null) {
 function leaveGame() {
   if (!game) {
     closeDialog();
-    return;
+    return true;
   }
   const g = game;
   g.bank(false);
+  if (g.reward?.pending && !confirm("Il salvataggio non è riuscito. Uscire e perdere i progressi di questa partita?")) return false;
   cancelAnimationFrame(frameId);
   game = null;
   renderObjects.clear();
@@ -350,10 +241,11 @@ function leaveGame() {
   $('lobby').hidden = false;
   audio.lobby(true);
   syncHome();
-  if (g.customMap) return openMapEditor();
+  if (g.customMap) { openMapEditor(); return true; }
   $('play').focus({
     preventScroll: true
   });
+  return true;
 }
 
 // Input da tastiera, mouse e touch
@@ -384,7 +276,7 @@ function emote() {
   if (!a?.alive || a.down || a.state !== 'ground') return;
   a.emote = 2.2;
   audio.play('emote');
-  toast(COS.emote[profile.s.equip.emote][0]);
+  toast(game.player.outfit?.emote?.name || COS.emote[0][0]);
 }
 function rotateOrReload() {
   if (game.building) {
@@ -415,17 +307,7 @@ function action(k) {
   if (k === 'modes') return openModes();
   if (k === 'play') return startGame();
   if (k === 'again') return startGame(game?.customMap || null, game?.mode);
-  if (k === 'locker' || k === 'shop') return openCos(k === 'shop');
-  if (k === 'missions') return openMissions();
-  if (k === 'career') return openCareer();
-  if (k === 'pass') {
-    passStart = Math.min(91, Math.floor((profile.level - 1) / 10) * 10 + 1);
-    return openPass();
-  }
-  if (k === 'passprev' || k === 'passnext') {
-    passStart = clamp(passStart + (k === 'passnext' ? 10 : -10), 1, 91);
-    return openPass();
-  }
+  if (AscentUI.action(k)) return;
   if (k === 'atlas' || k === 'map') return openAtlas();
   if (k === 'unping') {
     if (game) game.ping = null;
@@ -520,44 +402,6 @@ document.addEventListener('click', e => {
     profile.save();
     syncHome();
     return openModes();
-  }
-  if (d.cat) {
-    category = d.cat;
-    return openCos(dialogView === 'shop');
-  }
-  if (d.gear !== undefined) return gear(+d.gear);
-  if (d.career) {
-    careerTab = d.career;
-    return openCareer();
-  }
-  if (d.pass !== undefined) {
-    const i = +d.pass;
-    if (i <= profile.level && !profile.s.claims[i]) {
-      profile.s.claims[i] = true;
-      profile.s.coins += passGift(i);
-      profile.save();
-      audio.play('reward');
-      syncHome();
-      openPass();
-    }
-    return;
-  }
-  if (d.claim !== undefined) {
-    profile.refresh();
-    const i = +d.claim;
-    if (!Number.isInteger(i) || !quests[i]) return;
-    const [k, n,, reward] = quests[i],
-      q = profile.s.quests[questPeriod(i)];
-    if (!q.claimed[i] && (q.values[k] || 0) >= n) {
-      q.claimed[i] = true;
-      profile.s.coins += reward;
-      profile.s.xp += reward;
-      profile.save();
-      audio.play('reward');
-      syncHome();
-      openMissions();
-    }
-    return;
   }
   if (!game) return;
   if (d.slot !== undefined) {
