@@ -142,7 +142,7 @@ class CombatMatch extends Match {
       }
       return;
     }
-    a.cd = w.rate * (a.player ? 1 : 1.55 / this.skill);
+    a.cd = w.rate;
     a.emote = 0;
     this.sound(w.id, a, a.player ? .9 : .5);
     const shot = a.player ? this.ascentJournal.fire(a, w.id) : null;
@@ -151,6 +151,7 @@ class CombatMatch extends Match {
       a.recoil = .2;
       return;
     }
+    this.emitBotNoise?.(a, w.blast ? 670 : 520, a);
     it.rounds--;
     const currentRecoil = a.recoil;
     a.recoil = Math.min(.32, a.recoil + w.kick);
@@ -195,6 +196,7 @@ class CombatMatch extends Match {
     this.burst(p, '#ff9944', 18);
     this.burst(p, '#ffde84', 8);
     this.sound('explode', p);
+    this.emitBotNoise?.(p, 820, src);
     for (const a of this.agents.near(p.x, p.y, r + 15)) {
       const d = dist(a, p);
       if (d < r && a.alive && sameLayer(a, p)) this.damage(a, damage * (1 - .58 * d / r), src, false, shot);
@@ -312,6 +314,10 @@ class CombatMatch extends Match {
     if (a.vehicle) {
       a.x = v.x;
       a.y = v.y;
+      if (v.speed > 35 && (v.botNoiseAt || 0) <= this.time) {
+        v.botNoiseAt = this.time + .55;
+        this.emitBotNoise?.(v, 290 + v.speed * .65, a);
+      }
     }
   }
   nearby(a) {
@@ -394,6 +400,11 @@ class CombatMatch extends Match {
       return;
     }
     if (kind === 'revive' || kind === 'van') {
+      if (kind === 'revive' && (!o.alive || !o.down || o.team !== a.team || !sameLayer(a, o) ||
+          dist(a, o) >= 60 || this.reviveOwner?.(o))) {
+        if (a.player) toast('Alleato già assistito o fuori portata');
+        return;
+      }
       if (kind === 'van' && !a.cards.length) {
         if (a.player) toast('Raccogli una carta di riavvio alleata');
         return;

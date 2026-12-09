@@ -290,6 +290,23 @@ function spectateNext() {
   game.spec = living[(living.indexOf(game.spec) + 1) % living.length];
   toast('Spettatore · ' + game.spec.name);
 }
+let squadAim = null;
+
+function openSquadWheel() {
+  if (!game || game.teamSize < 2 || !game.player.alive || game.ended) return;
+  const p = game.player;
+  const aim = input.aimWorld || {x: p.x + Math.cos(p.angle) * 105, y: p.y + Math.sin(p.angle) * 105};
+  squadAim = {...botPoint(aim), layer: p.layer || ''};
+  const items = Object.entries(SQUAD_ORDERS).map(([id, label], i) => {
+    const angle = i * tau / 8 - Math.PI / 2;
+    return '<button class="act" data-action="order-' + id + '" style="--wheel-x:' +
+      (50 + 36 * Math.cos(angle)) + '%;--wheel-y:' + (50 + 39 * Math.sin(angle)) + '%">' + label + '</button>';
+  }).join('');
+  dialog('orders', 'Ordini di squadra', '<div class="order-wheel">' + items +
+    button('close', 'Annulla') + '</div>' + (game.order ?
+      '<p class="soft">Ordine attivo · ' + SQUAD_ORDERS[game.order.kind] + '</p>' : ''), 'SQUADRA');
+}
+
 function touchMenu() {
   dialog('touchmenu', 'Azioni rapide', '<div class="grid3">' + [['pickaxe', 'Piccone'], ['reload', 'Ricarica / ruota'], ['editwall', 'Porta / finestra'], ['material', 'Materiale'], ['crouch', 'Accovacciati'], ['sprint', 'Sprint'], ['slide', 'Scivolata'], ['climb', 'Arrampicata'], ['emote', 'Emote'], ['inventory', 'Zaino'], ['build', 'Costruzioni'], ['part0', 'Muro'], ['part1', 'Pavimento'], ['part2', 'Rampa'], ['part3', 'Tetto'], ['precise', 'Mira precisa']].map(([k, n]) => button(k, n)).join('') + '</div>', 'COMANDI TOUCH');
 }
@@ -325,6 +342,11 @@ function action(k) {
   }
   if (!game) return;
   const a = game.player;
+  if (k === 'orders') return openSquadWheel();
+  if (dialogView === 'orders' && k.startsWith('order-')) {
+    game.squadOrder(k.slice(6), squadAim);
+    return closeDialog();
+  }
   if (k === 'pause') return openPause();
   if (k === 'leave') return leaveGame();
   if (k === 'inventory') {

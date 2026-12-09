@@ -34,6 +34,25 @@ La [guida alle località](LOCALITA.md) riassume gli itinerari e le caratteristic
 - **Replay.** Apri **Replay** dal fondo della lobby. La registrazione raccoglie eventi ed eliminazioni e campiona le posizioni e i livelli quattro volte al secondo. Le registrazioni 1.1 conservano l'isola storica. Seleziona un evento o un punto della timeline, cambia la velocità o scegli la visuale del giocatore, di un bot o libera. In visuale libera trascina il campo per spostare l'inquadratura. L'impostazione **Budget archivio replay** limita sia l'archivio via browser sia la finestra della registrazione corrente. L'archivio espelle prima le registrazioni più vecchie. Le partite più lunghe del budget conservano il segmento finale.
 - **Editor mappa.** Apri **Editor mappa** dal fondo della lobby. Posiziona o seleziona oggetti, cambia coordinate e proprietà, duplica o annulla interventi, poi salva, esporta o avvia una prova. Le mappe sono modifiche applicate sopra una nuova istanza dell'isola ufficiale. Le prove in Allenamento o Battle Royale usano il layout personalizzato e lasciano invariati ricompense e statistiche di carriera. L'archivio contiene fino a 12 mappe con 240 oggetti ciascuna. Le modifiche della modalità Creativa preesistente si conservano nel profilo e sono indipendenti dall'editor della lobby.
 
+## Comandi di squadra
+
+In Coppie e Squadre, dopo l’atterraggio premi **T** oppure seleziona **Ordini** accanto alla pausa. Lo stesso pulsante funziona su touch. Puoi cambiare il tasto da **Impostazioni → Comandi**. Usa **Tab** e **Invio** per scegliere dalla tastiera. **Esc** e **Annulla** chiudono la ruota. Conferma un altro ordine per sostituire quello attivo.
+
+Apri la mappa con **M** e seleziona un punto per indicare una destinazione. Senza marcatore, la ruota usa il punto a cui stavi mirando. I riscontri dei compagni compaiono nel feed della partita. La croce azzurra sulla mappa indica la destinazione dell’ordine attivo.
+
+| Ordine | Effetto |
+| --- | --- |
+| Seguimi | Mantiene la formazione intorno al giocatore in movimento. |
+| Raggruppati | Raduna la squadra nel punto in cui è stato dato l’ordine. |
+| Attacca | Indica un avversario visibile. Se si nasconde, i compagni controllano l’ultima posizione conosciuta. |
+| Difendi | Distribuisce i compagni attorno al punto indicato. Con un’operazione attiva puoi indicare il suo terminale o il suo obiettivo. |
+| Raccogli | Invia un compagno a recuperare una risorsa utile vicino al punto indicato. |
+| Rianima | Assegna un soccorritore a un alleato a terra. Gli altri fanno copertura e un compagno disponibile può subentrare se il soccorritore subisce danni. |
+| Ritirata | Ripiega verso un marcatore sicuro o verso l’interno del prossimo cerchio. |
+| Esplora | Controlla l’area indicata e riferisce la presenza di avversari o bottino. |
+
+Quando la tempesta minaccia la destinazione, la squadra segnala il cambio di rotta e ripiega. Per sfuggire a un avversario, interrompi la visuale con un ostacolo e cambia direzione in silenzio. Spari, esplosioni e veicoli in movimento forniscono ai bot un indizio sulla zona da controllare anche con gli effetti audio disattivati.
+
 ## Operazioni di Kairon
 
 In Singolo, Coppie, Squadre, Zero costruzioni e Arena, raggiungi un terminale contrassegnato con **!** o un ricognitore. Interagisci per attivare un'operazione. Ogni squadra può svolgerne una alla volta. Un terminale si esaurisce all'accettazione. Il gioco assegna fino a tre successi per la squadra del giocatore a partita.
@@ -61,7 +80,7 @@ La chiusura della tempesta può rendere impraticabile un obiettivo. Le operazion
 | Profilo, schema, migrazione e recupero | `profile.js`, `settings-ui.js` |
 | Stato della partita, entità, movimento e tempesta | `match.js` |
 | Combattimento, costruzioni, veicoli e interazioni | `combat.js`, `inventory.js`, `contracts.js` |
-| IA, simulazione e ciclo a passo fisso | `simulation.js`, `loop.js`, `spatial.js` |
+| IA, simulazione e ciclo a passo fisso | `bot-ai.js`, `simulation.js`, `loop.js`, `spatial.js` |
 | Isola, terreno, percorsi e mappe personalizzate | `map.js`, `custom-map.js`, `map-editor.js` |
 | Rendering Canvas, HUD, audio e diagnostica | `renderer.js`, `art.js`, `audio.js`, `diagnostics.js` |
 | Tastiera, mouse, touch e controller | `input.js`, `gamepad.js` |

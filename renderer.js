@@ -139,6 +139,12 @@ function drawMap(c, island, g = null, labels = true, ping = null, view = null) {
     c.stroke();
     c.restore();
   }
+  const orderPoint = g?.order && g.order.kind !== 'follow' && !g.order.point.layer && g.order.point;
+  if (orderPoint) {
+    const x = orderPoint.x * k, y = orderPoint.y * ky, r = 6 / (view?.zoom || 1);
+    line(c, x - r, y, x + r, y, '#8de8d9', 2);
+    line(c, x, y - r, x, y + r, '#8de8d9', 2);
+  }
   const marker = g?.ping || ping;
   if (marker) {
     const x = marker.x * k,
@@ -401,6 +407,9 @@ function updateHud(g) {
       if (act) msg = action + ' · ' + act.label;else if (g.time < 28) msg = touchMode() ? 'Trascina per mirare · Fuoco per attaccare' : (activeInput === 'controller' ? 'Stick sinistro muovi · RT spara' : ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(keyHint).join(' ') + ' muovi · clic spara') + ' · ' + action + ' raccogli · ' + controlHint('KeyM', 'Mappa') + ' mappa';
     }
   }
+  const orders = $('squad-orders');
+  orders.hidden = g.teamSize < 2 || !g.player.alive || g.ended;
+  orders.title = g.order ? 'Ordine attivo · ' + SQUAD_ORDERS[g.order.kind] : 'Ordini di squadra · ' + keyHint('KeyT');
   if (g.ping) msg = (msg ? msg + ' · ' : '') + 'Indicatore ' + Math.round(dist(a, g.ping)) + ' m';
   $('midprompt').textContent = msg;
   $('midprompt').classList.toggle('visible', !!msg);

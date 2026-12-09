@@ -1,29 +1,30 @@
-class Game extends CombatMatch {
+class Game extends BotMatch {
   look(a, b) {
     return Math.atan2(b.y - a.y, b.x - a.x);
   }
-  clearSight(a, b) {
-    if (!sameLayer(a, b)) return false;
-    if (!a.layer && b.crouch && !b.walk && dist(a, b) > 160 &&
-        this.closest(this.static.near(b.x, b.y, 38), b, 27, o => o.kind === 'bush' && o.hp > 0)) return false;
-    const d = dist(a, b),
-      steps = Math.ceil(d / 30);
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      if (this.blocked(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1, a.height, true, a.layer)) return false;
-    }
-    return true;
-  }
   botThink(a) {
-    const radius = 350 + this.skill * 115,
-      near = this.agents.near(a.x, a.y, radius),
-      mate = this.teamSize > 1 && this.closest(near, a, 370, b => sameLayer(a, b) && b !== a && b.alive && b.team === a.team && b.down);
-    let foe = this.closest(near, a, radius, b => sameLayer(a, b) && b.alive && b.team !== a.team && !b.down && b.protect <= 0);
-    if (a.lastEnemy?.alive && sameLayer(a, a.lastEnemy) && a.threat > 0 && dist(a, a.lastEnemy) < 650 && !a.lastEnemy.down) foe = a.lastEnemy;
-    const outside = !this.sandbox && (dist(a, this.storm) > this.storm.r - 42 ||
-      dist(a, this.storm.to) > this.storm.to.r - 100 && this.storm.clock < Math.max(15, (dist(a, this.storm.to) - this.storm.to.r) / 85));
-    const transit = (!foe || outside) && frontierBotLink(this, a, outside);
-    if (transit && !a.down && (!a.task || a.task.kind === 'reload')) {
+    const personality = BOT_PROFILES[a.id % BOT_PROFILES.length];
+    const near = this.agents.near(a.x, a.y, BOT_VISION);
+    const foe = a.down ? null : this.botObserve(a, near, personality);
+    const outside = this.stormRisk(a, 42);
+    const search = this.botSearch(a, personality);
+    if (!search && a.goal === a.searchGoal) a.goal = null;
+    const task = a.task?.kind;
+    a.target = null;
+    if (outside && ['heal', 'revive', 'reboot'].includes(task)) a.task = null;
+    if (!outside && ['heal', 'revive', 'reboot'].includes(task)) return;
+
+    a.target = foe;
+    if (!a.down && this.botOrder(a, foe)) {
+      if (a.target) this.botEquip(a, a.target);
+      if (outside && this.order?.kind !== 'retreat') {
+        a.target = null;
+        a.goal = this.botSafe(a);
+      }
+      return;
+    }
+    const transit = ((!foe && !search) || outside) && frontierBotLink(this, a, outside);
+    if (transit && !a.down && (!a.task || task === 'reload')) {
       a.target = null;
       a.goal = transit;
       if (dist(a, transit) < 46 && this.time >= (a.transitionAt || 0)) {
@@ -32,39 +33,64 @@ class Game extends CombatMatch {
       }
       return;
     }
-    if (mate && !outside && (!foe || dist(a, foe) > 150)) {
-      a.goal = mate;
+    if (outside || a.down) {
       a.target = null;
-      if (dist(a, mate) < 55 && !a.task) this.interact(a, {
-        kind: 'revive',
-        o: mate
-      });
+      a.goal = outside ? this.botSafe(a) : null;
       return;
     }
-    if (!a.layer && a.cards.length && !outside && !foe) {
-      const van = this.closest(this.island.props, a, 6000, o => o.kind === 'van' && o.hp > 0);
+    const mate = this.teamSize > 1 && this.closest(near, a, personality.medic ? 430 : 260,
+      b => sameLayer(a, b) && b !== a && b.alive && b.team === a.team && b.down && !this.reviveOwner(b) &&
+        !this.stormRisk(b) && (this.clearSight(a, b) || dist(a, b) < 85));
+    if (mate && (a.reviveBlockedUntil || 0) <= this.time &&
+        (!foe || dist(a, foe) > (personality.medic ? 120 : 200))) {
+      this.botRevive(a, mate);
+      return;
+    }
+    if (!a.layer && a.cards.length && !foe) {
+      const van = this.closest(this.static.near(a.x, a.y, 680), a, 680, o => o.kind === 'van' && o.hp > 0 && !this.stormRisk(o));
       if (van) {
         a.goal = van;
-        a.target = null;
-        if (dist(a, van) < 55 && !a.task) this.interact(a, {
-          kind: 'van',
-          o: van
-        });
+        if (dist(a, van) < 55 && !a.task) this.interact(a, {kind: 'van', o: van});
         return;
       }
     }
-    if (!a.task && !a.down && (a.hp < 76 || a.shield < 25) && (!foe || dist(a, foe) > 220) && !outside) {
-      const idx = a.inv.slots.findIndex(it => it && (a.hp < 76 ? ['medkit', 'bandage'] : ['shield', 'mini']).includes(it.id));
-      if (idx >= 0) {
-        a.select(idx);
-        this.consume(a, a.inv.held);
-        a.goal = null;
-        return;
-      }
+
+    const health = a.hp + a.shield * .65;
+    const danger = foe || search;
+    if (foe) this.botEquip(a, foe);
+    const loaded = WEAPONS[a.inv.held?.id]?.ammo && a.inv.held.rounds > 0;
+    const heal = a.inv.slots.findIndex(it => it && (a.hp < 76 ? ['medkit', 'bandage'] :
+      a.shield < 50 ? ['shield', 'mini'] : a.shield < 76 ? ['shield'] : []).includes(it.id));
+    if (foe && (health < personality.retreat || !loaded && !a.task)) {
+      a.fallbackUntil = this.time + 2.4;
     }
-    if (a.task?.kind === 'heal' || a.task?.kind === 'revive' || a.task?.kind === 'reboot') return;
-    a.target = foe;
-    const operationGoal = !outside && !foe && !a.task && this.operations.botGoal(a);
+    if ((a.fallbackUntil || 0) > this.time && danger) {
+      a.target = null;
+      if (!a.fallback || (a.coverRetry || 0) <= this.time) {
+        const angle = this.look(danger, a);
+        a.fallback = this.botCover(a, danger) || this.squadFormation(a, {members: [a]}, a, 104, angle);
+        a.coverRetry = this.time + 1.5;
+      }
+      a.goal = a.fallback;
+      if (a.vehicle && dist(a, a.goal) < 130) this.exitVehicle(a);
+    }
+    const covered = !danger || sameLayer(a, danger) && !this.clearSight({...danger, height: 0}, a);
+    if ((!a.task || a.task.kind === 'reload') && heal >= 0 && covered && a.threat < 2.25) {
+      a.task = null;
+      if (a.vehicle) this.exitVehicle(a);
+      a.select(heal);
+      this.consume(a, a.inv.held);
+      a.target = null;
+      a.goal = null;
+      return;
+    }
+    if (!a.target && danger && (a.fallbackUntil || 0) > this.time) return;
+    a.fallback = null;
+    if (!foe && search && (!personality.hearing || health >= personality.retreat)) {
+      a.goal = a.searchGoal = search;
+      return;
+    }
+    const operationGoal = (!foe && !a.observed || personality.loot >= 280 && !foe) && !a.task && this.operations.botGoal(a);
     if (operationGoal) {
       if (a.vehicle && dist(a, operationGoal) < 125) this.exitVehicle(a);
       a.goal = operationGoal;
@@ -72,68 +98,36 @@ class Game extends CombatMatch {
     }
     if (foe) {
       const d = dist(a, foe);
-      let best = -1,
-        score = -1;
-      for (let i = 0; i < 5; i++) {
-        const it = a.inv.slots[i],
-          w = WEAPONS[it?.id];
-        if (!w || !w.ammo || !it.rounds && !a.inv.ammo[w.ammo]) continue;
-        const s = (w.range >= d ? 25 : -15) + it.rarity * 3 + (d < 190 && w.id === 'shotgun' ? 32 : 0) + (d > 340 && w.id === 'sniper' ? 22 : 0) + Math.min(3, it.rounds);
-        if (s > score) {
-          best = i;
-          score = s;
-        }
+      const ang = this.look(a, foe);
+      const desired = (WEAPONS[a.inv.held?.id]?.range || 110) * personality.range;
+      const heading = d > desired * 1.15 ? ang : d < desired * .72 ? ang + Math.PI :
+        ang + Math.PI / 2 * (a.id % 2 ? 1 : -1);
+      if (personality.cover && a.threat > 0 && (a.engageAgain || 0) <= this.time && (a.coverRetry || 0) <= this.time) {
+        a.engageCover = this.botCover(a, foe);
+        a.engageAgain = this.time + 1.4;
       }
-      if (!a.task) a.select(best);
-      if (a.inv.held?.rounds === 0) this.reload(a);
-      a.sight = this.clearSight(a, foe);
-      a.goal = foe;
-      if (!outside && a.sight && a.strategy !== 'push' && d < 255) {
-        const ang = this.look(a, foe) + Math.PI / 2 * (Math.sin(this.time * .7 + a.id) > 0 ? 1 : -1);
-        a.goal = {
-          x: a.x + Math.cos(ang) * 90,
-          y: a.y + Math.sin(ang) * 90
-        };
-      }
-      if (a.threat > 0 && a.buildWait <= 0 && !a.vehicle && this.canBuild && a.mats.wood >= 10 && Math.random() < .30) {
-        const ang = this.look(a, foe),
-          pos = this.aimCell(a, {
-            x: a.x + Math.cos(ang) * 52,
-            y: a.y + Math.sin(ang) * 52
-          });
-        if (this.construct(a, pos, 'wall', 'wood', Math.abs(Math.cos(ang)) > .7 ? 1 : 0)) {
+      a.goal = a.engageAgain > this.time && a.engageCover ||
+        this.squadFormation(a, {members: [a]}, a, 85, heading);
+      if (a.vehicle && d < 180) this.exitVehicle(a);
+      if (personality.build && a.threat > 0 && a.buildWait <= 0 && !a.vehicle && this.canBuild) {
+        const material = Object.keys(a.mats).sort((m, n) => a.mats[n] - a.mats[m])[0];
+        const pos = this.aimCell(a, {x: a.x + Math.cos(ang) * 52, y: a.y + Math.sin(ang) * 52});
+        if (a.mats[material] >= 10 && this.construct(a, pos, 'wall', material, Math.abs(Math.cos(ang)) > .7 ? 1 : 0)) {
           a.buildWait = rand(7, 14);
-          a.goal = {
-            x: a.x - Math.cos(ang) * 80,
-            y: a.y - Math.sin(ang) * 80
-          };
+          a.target = null;
+          a.goal = this.squadFormation(a, {members: [a]}, a, 84, ang + Math.PI);
         }
       }
-      if (a.threat > 0 && a.hp < 55 && a.strategy === 'guard') {
-        const cover = this.closest(this.static.near(a.x, a.y, 135), a, 140, o => sameLayer(a, o) && o.solid && o.hp > 0);
-        if (cover) {
-          const ang = this.look(foe, cover);
-          a.goal = {
-            x: cover.x + Math.cos(ang) * (cover.r + 18),
-            y: cover.y + Math.sin(ang) * (cover.r + 18)
-          };
-        }
-      }
-    } else if (!outside) {
-      const options = this.goods.near(a.x, a.y, 180),
-        l = this.closest(options, a, 180, o => sameLayer(a, o) && !o.used && (o.id === 'card' ? o.who.team === a.team && !o.who.alive : ['ammo', 'materials', 'coins'].includes(o.id) || a.inv.slots.includes(null) || CONSUM[o.id] && a.inv.slots.some(i => i?.id === o.id && i.n < 7) || WEAPONS[o.id] && a.inv.slots.some(i => WEAPONS[i?.id] && i.rarity < o.rarity)));
-      const chest = this.closest(this.static.near(a.x, a.y, 235), a, 235, o => sameLayer(a, o) && o.hp > 0 && !(o.fall > 0) && !o.open && !o.locked && ['chest', 'supply', 'secret', 'vault'].includes(o.kind));
+    } else {
+      const range = personality.loot;
+      const l = this.closest(this.goods.near(a.x, a.y, range), a, range,
+        o => this.usefulLoot(a, o) && this.clearSight(a, o));
+      const chest = !l && this.closest(this.static.near(a.x, a.y, range), a, range,
+        o => sameLayer(a, o) && o.hp > 0 && !(o.fall > 0) && !o.open && !o.locked &&
+          ['chest', 'supply', 'secret', 'vault'].includes(o.kind) && !this.stormRisk(o) && this.clearSight(a, o));
       if (l) {
         a.goal = l;
-        if (dist(a, l) < 40) {
-          if (!this.pickup(a, l) && WEAPONS[l.id]) {
-            const k = a.inv.slots.findIndex(i => WEAPONS[i?.id] && i.rarity < l.rarity);
-            if (k >= 0) {
-              a.select(k);
-              this.pickup(a, l, true);
-            }
-          }
-        }
+        if (dist(a, l) < 40) this.botPickup(a, l);
       } else if (chest) {
         a.goal = chest;
         if (dist(a, chest) < 54) this.interact(a, {
@@ -170,10 +164,6 @@ class Game extends CombatMatch {
         if (w?.ammo && it.rounds < w.mag * .5) this.reload(a);
       }
     }
-    if (outside) a.goal = {
-      x: this.storm.to.x + Math.cos(a.id) * this.storm.to.r * .18,
-      y: this.storm.to.y + Math.sin(a.id) * this.storm.to.r * .18
-    };
     if (!a.layer && !a.vehicle && !foe && a.goal && dist(a, a.goal) > 260) {
       const v = this.closest(this.vehicles, a, 90, v => v.hp > 0 && !v.driver && v.fuel > 5 && v.kind !== 'boat');
       if (v) {
@@ -182,11 +172,33 @@ class Game extends CombatMatch {
     }
     if (a.vehicle && (foe && dist(a, foe) < 160 || a.vehicle.speed < 12 && Math.random() < .16)) this.exitVehicle(a);
   }
+  botEquip(a, foe) {
+    const d = dist(a, foe);
+    let best = -1, score = 0;
+    for (let i = 0; i < a.inv.slots.length; i++) {
+      const it = a.inv.slots[i], w = WEAPONS[it?.id];
+      if (!w?.ammo || !it.rounds && !a.inv.ammo[w.ammo]) continue;
+      const value = (w.range >= d ? 25 : 0) + it.rarity * 3 +
+        (d < 190 && w.id === 'shotgun' ? 32 : 0) + (d > 340 && w.id === 'sniper' ? 22 : 0) +
+        (it.rounds > 0 ? 14 : 0);
+      if (value > score) {
+        best = i;
+        score = value;
+      }
+    }
+    if (!a.task) {
+      a.select(best);
+      if (a.inv.held?.rounds === 0) this.reload(a);
+    }
+  }
   bot(a, dt) {
     a.botWait -= dt;
     if (a.botWait <= 0) {
-      a.botWait = dist(a, this.player) > 2500 ? rand(.8, 1.3) : rand(.24, .47);
       this.botThink(a);
+      const tracking = a.observed || a.goal && a.goal === a.searchGoal ||
+        this.order && a.team === this.player.team;
+      const active = a.threat > 0 || this.stormRisk(a);
+      a.botWait = tracking ? rand(.19, .29) : active ? rand(.37, .61) : rand(.62, .98);
     }
     let g = a.layer ? frontierRoomWaypoint(this, a, a.goal) : a.goal;
     if (a.layer && g && !a.down && !a.task) {
@@ -206,6 +218,13 @@ class Game extends CombatMatch {
       a.roadDestination = null;
       a.roadRoute = null;
     }
+    if (!a.vehicle && !a.layer && g && a.stuckT > .12 && (a.pathCheckAt || 0) <= this.time) {
+      a.pathGoal = g;
+      a.pathStep = this.botDetour(a, g);
+      a.pathCheckAt = this.time + .55;
+    }
+    if (!a.vehicle && g && a.pathGoal === g && a.pathStep && this.time < a.pathCheckAt &&
+        dist(a, a.pathStep) > 16) g = a.pathStep;
     let dx = 0,
       dy = 0;
     if (g && dist(a, g) > (a.layer ? 7 : 16)) {
@@ -217,12 +236,16 @@ class Game extends CombatMatch {
       dx = 0;
       dy = 0;
     }
-    if (a.target?.alive && sameLayer(a, a.target) && a.sight && !a.down) {
-      a.angle = this.look(a, a.target) + Math.sin(a.id * 5 + this.time * 2.7) * (.21 / this.skill);
-      if (Math.random() < dt * (5 + this.skill * 3)) this.attack(a);
-    } else if (dx || dy) a.angle = Math.atan2(dy, dx);
+    const target = a.target;
+    if (target?.alive && !target.down && !a.down && !a.task && !a.cd &&
+        dist(a, target) < Math.min(BOT_VISION, WEAPONS[a.inv.held?.id]?.range || 53) &&
+        Math.random() < dt * 10 && this.clearSight(a, target)) {
+      a.angle = this.look(a, target) + Math.sin(a.id * 5 + this.time * 2.7) * (.21 / this.skill);
+      this.attack(a);
+    } else if (a.memory && target) a.angle = this.look(a, a.memory);
+    else if (dx || dy) a.angle = Math.atan2(dy, dx);
     if (a.vehicle) return this.drive(a, dx, dy, dt, false);
-    const speed = a.down ? 21 : !a.layer && this.island.water(a.x, a.y) ? 66 : 91 + (a.strategy === 'push' ? 16 : 0) + (!this.sandbox && this.storm.outside(a) ? 43 : 0);
+    const speed = a.down ? 21 : !a.layer && this.island.water(a.x, a.y) ? 66 : 98 + (!this.sandbox && this.storm.outside(a) ? 43 : 0);
     const moved = this.move(a, dx * speed * dt, dy * speed * dt);
     a.walk = moved > .1 ? 1 : 0;
     a.avoidT = (a.avoidT || 0) - dt;
@@ -235,6 +258,11 @@ class Game extends CombatMatch {
       if (a.stuckT === undefined) a.stuckT = 0;
       a.stuckT += dt;
       if (a.stuckT > 1.3) {
+        if (this.order && a.team === this.player.team && (a.pathNoticeAt || 0) <= this.time) {
+          this.tell(a.name + ' · percorso bloccato, cerco un passaggio');
+          a.pathNoticeAt = this.time + 8;
+          if (a === this.order.assigned) a.reviveBlockedUntil = this.time + 4;
+        }
         a.roadRoute = null;
         a.roadDestination = null;
         const room = this.island.layers.get(a.layer);

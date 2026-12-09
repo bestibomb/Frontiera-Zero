@@ -727,9 +727,12 @@ class Match {
       a.lastEnemy = src;
       a.lastAscentShot = shot;
       a.threat = 3;
-      a.target = src;
+      if (a.player) a.target = src;
     }
-    if (a.task && ['heal', 'revive', 'reboot'].includes(a.task.kind)) a.task = null;
+    if (a.task && ['heal', 'revive', 'reboot'].includes(a.task.kind)) {
+      if (!a.player && a.task.kind === 'revive') a.reviveBlockedUntil = this.time + 3;
+      a.task = null;
+    }
     const shielded = !storm && a.shield > 0,
       used = shielded ? Math.min(n, a.shield) : 0;
     this.ascentJournal.damage(this, a, Math.min(n, Math.max(0, a.hp) + used), src, shot);

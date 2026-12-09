@@ -10,7 +10,7 @@ const DEFAULT_BINDINGS = {
   ShiftLeft: 'ShiftLeft', ControlLeft: 'ControlLeft', Space: 'Space', KeyE: 'KeyE',
   KeyR: 'KeyR', KeyQ: 'KeyQ', KeyZ: 'KeyZ', KeyX: 'KeyX', KeyC: 'KeyC', KeyV: 'KeyV',
   KeyG: 'KeyG', KeyF: 'KeyF', Digit1: 'Digit1', Digit2: 'Digit2', Digit3: 'Digit3',
-  Digit4: 'Digit4', Digit5: 'Digit5', Digit6: 'Digit6', Tab: 'Tab', KeyM: 'KeyM', KeyB: 'KeyB'
+  Digit4: 'Digit4', Digit5: 'Digit5', Digit6: 'Digit6', Tab: 'Tab', KeyM: 'KeyM', KeyB: 'KeyB', KeyT: 'KeyT'
 };
 const VALID_KEY = /^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(Up|Down|Left|Right)|ShiftLeft|ControlLeft|Space|Tab|Enter|Backspace|Home|End|PageUp|PageDown|Insert|Delete|Comma|Period|Slash|Semicolon|Quote|BracketLeft|BracketRight|Backquote|Minus|Equal|Backslash)$/;
 const normalizeKey = code => code === 'ShiftRight' ? 'ShiftLeft' : code === 'ControlRight' ? 'ControlLeft' : code;
@@ -56,6 +56,11 @@ function sanitizeSettings(raw) {
   for (const k of Object.keys(bindings)) {
     const code = raw.bindings?.[k];
     if (typeof code === 'string' && VALID_KEY.test(code)) bindings[k] = code;
+  }
+  if (!raw.bindings?.KeyT) {
+    const occupied = new Set(Object.entries(bindings).filter(([id]) => id !== 'KeyT').map(([, code]) => code));
+    bindings.KeyT = ['KeyT', 'KeyH', 'KeyJ', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(k => 'Key' + k),
+      'Digit7', 'Digit8', 'Digit9', 'Digit0'].find(code => !occupied.has(code));
   }
   if (new Set(Object.values(bindings)).size === Object.keys(bindings).length) s.bindings = bindings;
   return s;

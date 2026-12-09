@@ -89,6 +89,9 @@ function onKey(e) {
       a.select(-1);
       game.building = false;
       break;
+    case 'KeyT':
+      openSquadWheel();
+      break;
     case 'KeyB':
       emote();
       break;

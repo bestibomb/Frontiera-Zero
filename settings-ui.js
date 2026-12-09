@@ -42,7 +42,7 @@ const CONTROL_LABELS = [
   'Muovi su', 'Muovi a sinistra', 'Muovi giù', 'Muovi a destra', 'Sprint', 'Accovacciati',
   'Lancio / salto / arrampicata', 'Interagisci', 'Ricarica / ruota', 'Costruzioni',
   'Muro', 'Suolo', 'Rampa', 'Tetto', 'Cambia materiale', 'Modifica muro',
-  'Slot 1', 'Slot 2', 'Slot 3', 'Slot 4', 'Slot 5', 'Piccone', 'Inventario', 'Mappa', 'Emote'
+  'Slot 1', 'Slot 2', 'Slot 3', 'Slot 4', 'Slot 5', 'Piccone', 'Inventario', 'Mappa', 'Emote', 'Ordini di squadra'
 ];
 
 let bindingCapture = null;
@@ -54,7 +54,7 @@ function openControls(focusAction) {
       '<label class="setting">' + CONTROL_LABELS[i] + '<button class="act" data-bind="' + id + '">' +
       escapeHtml(keyHint(id)) + '</button></label>').join('') + '</div><div class="row opts">' +
     button('bindings-reset', 'Ripristina tasti') + button('settings', 'Impostazioni') + '</div>' +
-    '<h3 class="titleline">Touch</h3><p class="soft">Usa il joystick per muoverti. Trascina sul campo per mirare. Tieni premuto Fuoco per attaccare e trascina per orientare il tiro. Tocca uno slot per equipaggiarlo.</p>' +
+    '<h3 class="titleline">Touch</h3><p class="soft">Usa il joystick per muoverti. Trascina sul campo per mirare. Tieni premuto Fuoco per attaccare e trascina per orientare il tiro. Tocca uno slot per equipaggiarlo. In squadra, tocca Ordini per aprire la ruota.</p>' +
     '<h3 class="titleline">Controller standard</h3><p class="soft">Stick sinistro per il movimento, destro per mirare. RT attacca, LT mira precisa, A salta, X interagisce, B ricarica, Y attiva costruzioni. LB apre l’inventario, RB la mappa, Start la pausa. Premi gli stick per sprint e accovacciata. La croce direzionale cambia slot, materiale e struttura. Il tasto Indietro seleziona il piccone o modifica un muro durante la costruzione.</p>',
     'GUIDA DI CAMPO', true);
   if (typeof focusAction === 'string') $('dbody').querySelector('[data-bind="' + focusAction + '"]')?.focus();

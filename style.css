@@ -34,3 +34,25 @@
 .launch-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .launch-shortcuts button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:5px;border:1px solid #424750;border-radius:4px;background:#252a32;color:var(--ink);font-size:clamp(11px,1.8vw,13px);font-weight:650}
 .launch-shortcuts button i{color:var(--orange2)}
+
+.order-wheel {
+  position: relative;
+  width: min(100%, 360px);
+  height: clamp(210px, 42vh, 300px);
+  margin: 0 auto;
+}
+.order-wheel .act {
+  position: absolute;
+  left: var(--wheel-x, 50%);
+  top: var(--wheel-y, 50%);
+  transform: translate(-50%, -50%);
+  min-height: 38px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+#squad-orders {
+  width: auto;
+  min-height: 36px;
+  padding-inline: 10px;
+  touch-action: manipulation;
+}
