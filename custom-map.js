@@ -94,7 +94,7 @@ function applyCustomMap(island, map) {
     if (type === 'land' || type === 'hill') {
       island.customTerrain.push(o);
       const rx = width / 2, ry = height / 2;
-      if (type === 'hill') island.ridges.push({x, y, rx, ry, hue: 'warm'});
+      if (type === 'hill') island.ridges.push({x, y, rx, ry, hue: 'warm', custom: true});
       terrain.push(() => terrainCells(island, x - rx, y - ry, x + rx, y + ry, (px, py, i) => {
         const q = ((px - x) / rx) ** 2 + ((py - y) / ry) ** 2;
         if (q < 1) island.bareWater[i] = 0;
@@ -139,8 +139,9 @@ function applyCustomMap(island, map) {
 
 function drawCustomTerrain(island, c) {
   for (const o of island.customTerrain || []) {
-    if (o.type === 'water') island.stroke(c, [[o.x, o.y], [o.endX, o.endY]], o.width, '#56a49c');
-    else island.oval(c, o.x, o.y, o.width / 2, o.height / 2, o.type === 'hill' ? '#a7a483' : '#91aa74');
+    if (o.type === 'water') paintNeoWatercourse(island, c, [[o.x, o.y], [o.endX, o.endY]], o.width);
+    else if (o.type === 'hill') paintNeoRidge(island, c, {x: o.x, y: o.y, rx: o.width / 2, ry: o.height / 2, hue: 'warm'});
+    else island.oval(c, o.x, o.y, o.width / 2, o.height / 2, NEO_GRASS);
   }
 }
 

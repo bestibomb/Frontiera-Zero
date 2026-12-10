@@ -59,7 +59,7 @@ function drawRoomMap(c, room, g, left, top, width, height) {
   c.translate(left + (width - room.w * scale) / 2, top + (height - room.h * scale) / 2);
   c.scale(scale, scale);
   c.translate(-room.x, -room.y);
-  drawFrontierRoom(c, room, {x: room.x - width / scale, y: room.y - height / scale, w: 3 * width / scale, h: 3 * height / scale});
+  drawFrontierRoom(c, room, {x: room.x - width / scale, y: room.y - height / scale, w: 3 * width / scale, h: 3 * height / scale}, true);
   for (const o of g.island.links) if (o.layer === room.id && (!o.hidden || g.discovered?.has(o))) dot(c, o.x, o.y, 13, '#8de8d9', '#1d333e', 4);
   if (!g.sandbox) dot(c, g.storm.x, g.storm.y, g.storm.r, null, '#d7afff', 6);
   for (const a of g.actors) if (a.alive && a.team === g.player.team && a.layer === room.id) dot(c, a.x, a.y, 12, a.player ? '#fff' : '#87dfff', '#193946', 4);
@@ -74,7 +74,8 @@ function drawRoomMap(c, room, g, left, top, width, height) {
 function drawMap(c, island, g = null, labels = true, ping = null, view = null) {
   const w = c.canvas.width,
     h = c.canvas.height;
-  c.clearRect(0, 0, w, h);
+  c.fillStyle = '#15354b';
+  c.fillRect(0, 0, w, h);
   const focus = g?.focus(), room = island.layers?.get(focus?.layer);
   if (room && !labels) {
     drawRoomMap(c, room, g, 0, 0, w, h);
@@ -103,10 +104,26 @@ function drawMap(c, island, g = null, labels = true, ping = null, view = null) {
     dot(c, s.to.x * k, s.to.y * ky, s.to.r * k, null, '#fffa', 1);
     c.restore();
   }
-  if (labels) for (const p of island.pois) {
+  if (labels) {
+    const unit = island.size / 8;
+    c.save();
+    c.beginPath();
+    for (let i = 1; i < 8; i++) {
+      c.moveTo(unit * i * k, 0);
+      c.lineTo(unit * i * k, h);
+      c.moveTo(0, unit * i * ky);
+      c.lineTo(w, unit * i * ky);
+    }
+    c.strokeStyle = '#c9f8f51b';
+    c.lineWidth = .75 / (view?.zoom || 1);
+    c.stroke();
+    c.restore();
+  }
+  if (labels) for (const [index, p] of island.pois.entries()) {
     const zoom = view?.zoom || 1;
-    if (p.minor && zoom < 1.6) continue;
-    const size = Math.max(8, w / (p.minor ? 78 : 57)) / zoom;
+    const minor = index >= 9 && !p.major;
+    if (minor && zoom < 1.6) continue;
+    const size = Math.max(8, w / (minor ? 78 : 57)) / zoom;
     if (p.major) dot(c, p.x * k, p.y * ky + size * .82, 2.5 / zoom, '#83f0e2');
     txt(c, p.name, p.x * k, p.y * ky - size * .6, p.major ? '#aff8ef' : '#fff2d6', size);
   }
@@ -126,6 +143,8 @@ function drawMap(c, island, g = null, labels = true, ping = null, view = null) {
     c.save();
     c.translate(f.x * k, f.y * ky);
     c.rotate(f.angle);
+    const markerScale = 1 / (view?.zoom || 1);
+    c.scale(markerScale, markerScale);
     c.fillStyle = '#fff';
     c.strokeStyle = '#152631';
     c.lineWidth = 1.5;
@@ -175,7 +194,7 @@ function drawGame(g, interpolation = 0) {
     graphics = profile.status,
     room = g.island.layers.get(f.layer),
     t = g.time,
-    animationTime = Math.floor((t + interpolation) * graphics.animations) / graphics.animations,
+    animationTime = visualTime(t + interpolation, graphics),
     view = {
       x: g.cam.x - w / (2 * z),
       y: g.cam.y - h / (2 * z),
@@ -184,8 +203,6 @@ function drawGame(g, interpolation = 0) {
     },
     seen = (o, extra = 50) => o.x > view.x - extra && o.x < view.x + view.w + extra && o.y > view.y - extra && o.y < view.y + view.h + extra;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.fillStyle = '#246378';
-  c.fillRect(0, 0, w, h);
   c.save();
   c.translate(w / 2, h / 2);
   c.scale(z, z);
@@ -193,6 +210,7 @@ function drawGame(g, interpolation = 0) {
   if (room) drawFrontierRoom(c, room, view);
   else {
     g.island.drawGround(c, view);
+    drawNeoWater(c, g.island, view, animationTime, graphics);
     g.island.drawBuildings(c, view, f);
     drawFrontierScenery(c, g.island, seen, animationTime, graphics);
   }
@@ -205,8 +223,16 @@ function drawGame(g, interpolation = 0) {
       Art.grass(c, o.x - o.r - 3, o.y + 9);
     }
     if (!drawFrontierDevice(c, o, animationTime)) Art.prop(c, o, animationTime);
+    if (!motionReduced(graphics) && o.openedAt != null && t - o.openedAt < .35) {
+      const age = (t - o.openedAt) / .35;
+      c.globalAlpha = 1 - age;
+      dot(c, o.x, o.y, o.r + age * 19, null, '#ffe4a0', 2);
+      c.globalAlpha = 1;
+    }
     if (o.detail === 'crystal') {
-      g.island.fill(c, [[o.x - 6, o.y + 2], [o.x - 4, o.y - 16], [o.x + 5, o.y - 20], [o.x + 10, o.y + 1]], o.accent);
+      g.island.fill(c, [[o.x - 9, o.y + 5], [o.x - 7, o.y - 15], [o.x + 2, o.y - 28], [o.x + 12, o.y - 16], [o.x + 13, o.y + 3]], o.accent);
+      g.island.fill(c, [[o.x - 9, o.y + 5], [o.x + 2, o.y - 28], [o.x + 3, o.y - 4]], '#fff0ff7c');
+      g.island.fill(c, [[o.x + 3, o.y - 4], [o.x + 12, o.y - 16], [o.x + 13, o.y + 3]], '#49305159');
     }
     if (o.detail === 'snow') g.island.oval(c, o.x - 2, o.y - o.r * .36, o.r * .44, o.r * .19, '#dfefea');
   }
@@ -226,11 +252,12 @@ function drawGame(g, interpolation = 0) {
     Art.actor(c, a, animationTime, {
       player: a.player,
       ally: a.team === g.player.team,
-      shadow: graphics.shadows
+      shadow: graphics.shadows,
+      flash: graphics.lighting && a.flashUntil > t
     });
     c.globalAlpha = 1;
     if (a.state === 'glide') Art.glider(c, a, animationTime);
-    if (a.outfit?.trail && (a.state === 'glide' || a.sprint && a.walk)) {
+    if (graphics.particles && !motionReduced(graphics) && a.outfit?.trail && (a.state === 'glide' || a.sprint && a.walk)) {
       const [color, accent] = a.outfit.trail.colors;
       const dx = Math.cos(a.angle), dy = Math.sin(a.angle);
       for (let i = 1; i < 7; i++) {
@@ -252,14 +279,17 @@ function drawGame(g, interpolation = 0) {
     c.restore();
   }
   for (const s of g.builds) if (sameLayer(s, f) && s.hp > 0 && s.kind === 'wall' && seen(s)) Art.build(c, s);
-  if (!room && g.time < 18 && !g.sandbox && seen(g.bus, 160)) Art.bus(c, g.bus.x, g.bus.y, g.bus.angle, t);
-  for (const b of g.shots.items) if (sameLayer(f, b) && seen(b)) line(c, b.x, b.y, b.x - b.vx * .012, b.y - b.vy * .012, b.col, b.blast ? 4 : 2.2);
+  if (!room && g.time < 18 && !g.sandbox && seen(g.bus, 160)) Art.bus(c, g.bus.x, g.bus.y, g.bus.angle, animationTime);
+  for (const b of g.shots.items) if (sameLayer(f, b) && seen(b)) {
+    const tailX = b.x - b.vx * .012, tailY = b.y - b.vy * .012;
+    line(c, b.x, b.y, tailX, tailY, '#3a233a99', b.blast ? 6 : 3.4);
+    line(c, b.x, b.y, tailX, tailY, b.col, b.blast ? 3.5 : 1.8);
+    if (graphics.lighting) dot(c, b.x, b.y, b.blast ? 2.5 : 1.3, '#fff0d3');
+  }
   for (const p of g.fx.items) if (sameLayer(f, p) && seen(p)) {
     c.globalAlpha = Math.min(1, p.life * 5);
-    if (p.text) txt(c, p.text, p.x, p.y, p.col, p.size);else {
-      c.fillStyle = p.col;
-      c.fillRect(p.x, p.y, p.size, p.size);
-    }
+    if (p.text) txt(c, p.text, p.x, p.y, p.col, p.size);
+    else if (!motionReduced(graphics)) line(c, p.x, p.y, p.x - p.vx * .028, p.y - p.vy * .028, p.col, p.size * .75);
   }
   c.globalAlpha = 1;
   if (!room && g.supply?.fall > 0 && seen(g.supply, 200)) {
@@ -269,13 +299,13 @@ function drawGame(g, interpolation = 0) {
     Art.prop(c, {
       ...o,
       y
-    }, t);
+    }, animationTime);
     Art.glider(c, {
       x: o.x,
       y: y - 9,
       color: '#eaa849',
       angle: -Math.PI / 2
-    }, t);
+    }, animationTime);
   }
   if (!room && g.building && g.player.alive && g.player.state === 'ground') {
     const a = g.player,
@@ -305,7 +335,15 @@ function drawGame(g, interpolation = 0) {
     c.arc(s.x, s.y, s.r, 0, tau, true);
     c.fillStyle = 'rgba(102,51,149,.36)';
     c.fill('evenodd');
-    dot(c, s.x, s.y, s.r, null, '#ba97eb', 4);
+    if (graphics.lighting) dot(c, s.x, s.y, s.r, null, '#be8ed542', 18);
+    dot(c, s.x, s.y, s.r, null, '#c6a9f3', 3.5);
+    if (graphics.atmosphere && graphics.particles && s.r > 4) {
+      c.save();
+      c.setLineDash([6, 27]);
+      c.lineDashOffset = -animationTime * 20 % 33;
+      dot(c, s.x, s.y, s.r + 6, null, '#f4daff9a', 1.5);
+      c.restore();
+    }
   }
   if (!room && g.ping && seen(g.ping, 30)) {
     dot(c, g.ping.x, g.ping.y, 8, null, profile.status.marker, 2);
@@ -319,18 +357,7 @@ function drawGame(g, interpolation = 0) {
     c.fillStyle = 'rgba(25,34,81,' + night + ')';
     c.fillRect(0, 0, w, h);
   }
-  if (!room && g.weather > 0 && graphics.atmosphere) {
-    c.strokeStyle = '#d5f3ff66';
-    c.lineWidth = 1;
-    c.beginPath();
-    for (let i = 0; i < 60; i++) {
-      let x = (i * 167 + t * 210) % w,
-        y = (i * 241 + t * 390) % h;
-      c.moveTo(x, y);
-      c.lineTo(x - 3, y - 8);
-    }
-    c.stroke();
-  }
+  if (!room) drawNeoWeather(c, g, w, h, animationTime, graphics);
   if (g.lastHurt?.t > t) {
     const alpha = clamp(g.lastHurt.t - t, 0, 1) * .52;
     const ang = g.lastHurt.angle;
@@ -369,6 +396,41 @@ function drawGame(g, interpolation = 0) {
   }
   AscentUI.screenLoading(c, g, w, h);
 }
+function drawNeoWeather(c, g, w, h, t, graphics) {
+  if (!graphics.atmosphere || !graphics.particles || motionReduced(graphics)) return;
+  const {x, y} = g.focus();
+  const snow = y < 3000 && Math.abs(x - 10470) < 1670;
+  const ash = y > 14100 && Math.abs(x - 10350) < 1550;
+  const dust = Math.hypot(x - 11840, y - 7340) < 970;
+  if (!snow && !ash && !dust && g.weather <= 0) return;
+  const count = Math.ceil((snow || ash ? 42 : dust ? 27 : 60) * graphics.particles / 100);
+  if (graphics.lighting && (snow || g.weather > 0) && graphics.particles >= 60) {
+    const mist = c.createLinearGradient(0, h * .65, 0, h);
+    mist.addColorStop(0, '#d7eaff00');
+    mist.addColorStop(1, '#d7eaff18');
+    c.fillStyle = mist;
+    c.fillRect(0, h * .65, w, h * .35);
+  }
+  if (snow || ash || dust) {
+    const color = snow ? '#e6f9ff8c' : ash ? '#f5bc8b72' : '#f6d79b59';
+    for (let i = 0; i < count; i++) {
+      const px = (i * 167 + t * (dust ? 44 : 24) + Math.sin(i + t) * 12) % w;
+      const py = (i * 241 + t * (snow ? 41 : dust ? 17 : 31)) % h;
+      dot(c, px, py, 1 + i % 3 * .35, color);
+    }
+    return;
+  }
+  c.strokeStyle = '#d5f3ff66';
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let i = 0; i < count; i++) {
+    const x = (i * 167 + t * 210) % w, y = (i * 241 + t * 390) % h;
+    c.moveTo(x, y);
+    c.lineTo(x - 3, y - 8);
+  }
+  c.stroke();
+}
+
 function meter(value, color, label, thin = false) {
   return '<div class="meter ' + (thin ? 'st' : '') + '"><i style="width:' + clamp(value, 0, 100) + '%;background:' + color + '"></i><span>' + label + '</span></div>';
 }

@@ -25,6 +25,9 @@ const glyphs = {
   mute: '<path d="m3 9 4 0 5-5v16l-5-5H3zm13 0 6 6m0-6-6 6"/>',
   pause: '<path d="M7 5v14m10-14v14" stroke-width="4"/>',
   close: '<path d="m5 5 14 14m0-14L5 19"/>',
+  spark: '<path d="m12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7z"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
   shield: '<path d="m12 2 9 4-1 8c-1 4-6 7-8 8-2-1-7-4-8-8L3 6z"/>'
 };
 function iconHTML(key) {
@@ -42,6 +45,7 @@ function toast(s) {
 }
 function syncHome() {
   profile.refresh();
+  document.documentElement.classList.toggle('reduce-motion', profile.status.reduceMotion);
   const s = profile.s,
     m = MOD[s.settings.mode] || MOD.solo;
   $('balance').textContent = s.coins;
@@ -105,7 +109,7 @@ function closeForView() {
     leaveGame();
     return;
   }
-  if (game && ['controls', 'settings', 'debug-checks'].includes(dialogView)) {
+  if (game && ['controls', 'settings', 'debug-checks', 'diagnostic-report'].includes(dialogView)) {
     openPause();
     return;
   }
@@ -118,8 +122,9 @@ function openModes() {
   html += '<div class="opts">' + button('close', 'Conferma modalità', 'act hot') + '</div>';
   dialog('modes', 'Modalità di gioco', html, 'SCHIERAMENTO', true);
 }
-function settingSelect(label, id, values, val) {
-  return '<label class="setting">' + label + '<select data-setting="' + id + '">' + values.map(x => '<option ' + (x === val ? 'selected' : '') + '>' + x + '</option>').join('') + '</select></label>';
+function settingSelect(label, id, values, val, labels = {}) {
+  const options = values.map(x => '<option value="' + x + '"' + (x === val ? ' selected' : '') + '>' + (labels[x] || x) + '</option>');
+  return '<label class="setting">' + label + '<select data-setting="' + id + '">' + options.join('') + '</select></label>';
 }
 function settingNumber(label, id, val, lo, hi) {
   return '<label class="setting">' + label + '<input type="number" data-setting="' + id + '" value="' + val + '" min="' + lo + '" max="' + hi + '"></label>';
@@ -139,11 +144,47 @@ function openAtlas() {
     if (!mapPreview) mapPreview = new Island(731);
     island = mapPreview;
   }
-  dialog(game ? 'map' : 'atlas', 'Isola di Kairon', '<canvas id="atlas" class="atlas" width="600" height="600" aria-label="Mappa di Kairon"></canvas><p class="soft">Trascina per spostare la mappa, usa la rotellina per ingrandire e tocca un punto per segnalarlo.' + (game?.operations.enabled ? ' I simboli ! indicano i terminali disponibili. I simboli dorati evidenziano l’operazione attiva.' : '') + '</p><div class="row opts">' + button('unping', 'Rimuovi indicatore') + button('close', game ? 'Torna in partita' : 'Torna alla lobby', 'act hot') + '</div>', 'MAPPA TATTICA');
+  dialog(game ? 'map' : 'atlas', 'Isola di Kairon',
+    '<canvas id="atlas" class="atlas" width="720" height="720" tabindex="0" aria-label="Mappa di Kairon. Frecce per spostare la vista."></canvas>' +
+    '<div class="row opts atlas-toolbar">' +
+    '<button type="button" class="act" id="atlas-out" aria-label="Riduci zoom"><i data-icon="minus"></i></button>' +
+    '<output id="atlas-zoom" aria-label="Ingrandimento mappa"></output>' +
+    '<button type="button" class="act" id="atlas-in" aria-label="Aumenta zoom"><i data-icon="plus"></i></button>' +
+    '<button type="button" class="act" id="atlas-center">Centra</button>' +
+    button('unping', 'Rimuovi indicatore') + '</div>' +
+    '<p class="soft">Tocca la mappa per segnare una destinazione. Usa i pulsanti o la rotellina per ingrandire e trascina per esplorare.' +
+    (game?.operations.enabled ? ' I simboli ! indicano i terminali. Gli obiettivi attivi sono in oro.' : '') + '</p>', 'MAPPA TATTICA');
   atlasView = {x: .5, y: .5, zoom: 1, dragged: false};
   const canvas = $('atlas');
   canvas.style.touchAction = 'none';
-  const redraw = () => drawMap(canvas.getContext('2d'), island, game, true, atlasPing, atlasView);
+  const redraw = () => {
+    drawMap(canvas.getContext('2d'), island, game, true, atlasPing, atlasView);
+    $('atlas-zoom').value = atlasView.zoom.toFixed(1) + '×';
+    $('atlas-out').disabled = atlasView.zoom <= 1;
+    $('atlas-in').disabled = atlasView.zoom >= 8;
+  };
+  const zoomBy = factor => {
+    atlasView.zoom = clamp(atlasView.zoom * factor, 1, 8);
+    redraw();
+  };
+  $('atlas-in').onclick = () => zoomBy(1.5);
+  $('atlas-out').onclick = () => zoomBy(1 / 1.5);
+  $('atlas-center').onclick = () => {
+    const focus = game?.focus();
+    atlasView.x = focus ? focus.x / island.size : .5;
+    atlasView.y = focus ? focus.y / island.size : .5;
+    redraw();
+  };
+  canvas.addEventListener('keydown', event => {
+    const directions = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    event.stopPropagation();
+    atlasView.x = clamp(atlasView.x + direction[0] * .12 / atlasView.zoom, 0, 1);
+    atlasView.y = clamp(atlasView.y + direction[1] * .12 / atlasView.zoom, 0, 1);
+    redraw();
+  });
   let drag = null;
   canvas.addEventListener('pointerdown', e => {
     drag = {x:e.clientX, y:e.clientY, startX:e.clientX, startY:e.clientY};
@@ -163,15 +204,15 @@ function openAtlas() {
   canvas.addEventListener('pointercancel', () => {drag=null;});
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    atlasView.zoom = clamp(atlasView.zoom * Math.exp(-e.deltaY * .001), 1, 8);
-    redraw();
+    zoomBy(Math.exp(-e.deltaY * .001));
   }, {passive:false});
   redraw();
 }
 function openPause() {
   if (!game) return;
   let html = '<div class="grid2">' + button('resume', 'Riprendi la partita', 'act hot') + button('map', 'Mappa tattica') + button('inventory', 'Inventario') + button('settings', 'Impostazioni') + button('controls', 'Comandi') + button('leave', game.sandbox ? 'Concludi sessione' : 'Abbandona partita') + '</div>';
-  if (profile.status.debug) html += '<div class="row opts">' + button('debug-checks', 'Verifiche diagnostiche') + '</div>';
+  html += '<div class="row opts">' + button('diagnostic-report', 'Pannello diagnostico') +
+    (profile.status.debug ? button('debug-checks', 'Verifiche diagnostiche') : '') + '</div>';
   if (!game.player.alive) html += '<div class="opts">' + button('nextspec', 'Cambia spettatore') + '</div>';
   dialog('pause', 'In pausa', html, MOD[game.mode][1].toUpperCase());
 }
@@ -233,6 +274,7 @@ function leaveGame() {
   if (g.reward?.pending && !confirm("Il salvataggio non è riuscito. Uscire e perdere i progressi di questa partita?")) return false;
   cancelAnimationFrame(frameId);
   game = null;
+  resetDiagnosticSamples();
   renderObjects.clear();
   renderLoot.clear();
   resetInput();
@@ -319,6 +361,11 @@ function action(k) {
   }
   if (k === 'controls') return openControls();
   if (k === 'settings') return openSettings();
+  if (k === 'neo-news') return dialog('neo-news', 'Novità della 2.0 Test',
+    '<div class="neo-news"><article><h3>Neo Cartoon 2.5D</h3><p>Le tredici località di Kairon hanno nuovi materiali, tetti e punti di riferimento. La mappa mostra la stessa isola con una carta più dettagliata.</p></article>' +
+    '<article><h3>Grafica a misura di dispositivo</h3><p>Seleziona Prestazioni per alleggerire terreno ed effetti. Puoi regolare risoluzione, ombre, meteo e animazioni in Impostazioni.</p></article>' +
+    '<article><h3>Diagnostica locale</h3><p>Controlla FPS, tempi di rendering ed errori. Il report tecnico si scarica da Impostazioni e puoi allegarlo a una segnalazione.</p></article></div>' +
+    '<div class="row opts">' + button('atlas', 'Esplora la mappa', 'act hot') + button('settings', 'Impostazioni') + '</div>', 'NEO FRONTIERA');
   if (k === 'close') return closeForView();
   if (k === 'resume') return closeDialog();
   if (k === 'modes') return openModes();

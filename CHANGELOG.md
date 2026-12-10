@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0 Test · Neo Frontiera
+
+- Ridisegnate le tredici località di Kairon con materiali procedurali, coste stratificate, riflessi sull’acqua, architettura 2.5D e punti di riferimento originali. Le planimetrie esistenti ricevono superfici e porte blindate più leggibili.
+- Rinnovati sagome, ombre, indicatori di rarità, traccianti, scie dei veicoli e feedback per armi, raccolta, forzieri e strutture danneggiate. I varchi delle pareti costruite corrispondono alle soglie della simulazione.
+- Aggiunti zoom a pulsanti, ricentraggio e frecce per la mappa tattica. La carta PNG di Kairon usa lo stesso renderer e mostra le località principali.
+- Aggiornati lobby, HUD, menu di progressione, schermate di schieramento e risultati. La lobby include le novità della versione.
+- Aggiunti il preset Prestazioni, la preferenza Riduci animazioni e il report diagnostico JSON. La cache del terreno usa fino a 48 blocchi e i tetti hanno un limite di 8 MiB di pixel.
+- La 2.0 Test legge lo schema profilo 3 e i salvataggi precedenti tramite la migrazione esistente. L’editor e l’archivio replay mantengono i rispettivi formati.
+
+Consulta il [collaudo della 2.0 Test](VERIFICHE-2.0-TEST.md) per ambiente, risultati e limiti delle misure.
+
+## 1.4 · Intelligenza artificiale e ordini
+
+- Migliorata la ricerca dei bot dopo la perdita di visuale, l’uso delle coperture, la risposta al rumore e il comportamento nei passaggi tra piani.
+- Aggiunti otto ordini di squadra, con ruoli di rianimazione, copertura e ritirata dalla tempesta.
+- Aggiunte scorciatoie per comandi e allenamento. Le prove della versione sono descritte in [Verifiche del punto 7](VERIFICHE-PUNTO-7.md).
+
 ## 1.3 · Ascesa delle Leggende
 
 - Introdotti livello di carriera, PE per evento, riepilogo di fine partita, dieci prestigi volontari e gradi Leggenda Zero oltre il prestigio X. Assist, maestria, esplorazione, boss, segreti, danni e altri contatori provengono dagli eventi della simulazione.
