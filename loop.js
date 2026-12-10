@@ -4,7 +4,7 @@ let lastDraw = 0;
 let drawInterval = 0;
 let nextDraw = 0;
 let lastMeasurement = 0;
-const frameMetrics = {fps: 0, update: 0, render: 0};
+const frameMetrics = {fps: 0, update: 0, render: 0, simulation: 0};
 
 function resetFrameClock() {
   lastTime = 0;
@@ -20,7 +20,8 @@ function initFrameClock() {
   slowTimer = 0;
   hudTimer = 0;
   lastMeasurement = 0;
-  Object.assign(frameMetrics, {fps: 0, update: 0, render: 0});
+  resetDiagnosticSamples();
+  Object.assign(frameMetrics, {fps: 0, update: 0, render: 0, simulation: 0});
 }
 
 function frame(stamp) {
@@ -63,11 +64,13 @@ function frame(stamp) {
 
   const renderStart = performance.now();
   drawGame(game, accumulator);
+  frameMetrics.render = performance.now() - renderStart;
+  frameMetrics.simulation = frameMetrics.update;
+  trackDiagnosticFrame(frameMetrics.render);
   if (hudTimer <= 0) {
     hudTimer = .13;
     updateHud(game);
   }
-  frameMetrics.render = performance.now() - renderStart;
   if (stamp - lastMeasurement >= 250) {
     updateDiagnostics(game);
     lastMeasurement = stamp;

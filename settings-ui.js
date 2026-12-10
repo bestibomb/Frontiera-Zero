@@ -8,11 +8,13 @@ function openSettings() {
   const s = profile.status;
   dialog('settings', 'Impostazioni',
     '<h3 class="titleline">Grafica</h3>' +
-    settingSelect('Preset', 'quality', [...Object.keys(GRAPHICS_PRESETS), 'Personalizzata'], s.quality) +
+    settingSelect('Preset', 'quality', [...Object.keys(GRAPHICS_PRESETS), 'Personalizzata'], s.quality,
+      {Bassa: 'Basso', Media: 'Medio', Alta: 'Alto', Personalizzata: 'Personalizzato'}) +
     checkbox('Ombre', 'shadows', s.shadows) +
     settingRange('Particelle (%)', 'particles', s.particles, 0, 100, 5) +
     checkbox('Effetti atmosferici', 'atmosphere', s.atmosphere) +
     checkbox('Illuminazione', 'lighting', s.lighting) +
+    checkbox('Riduci animazioni', 'reduceMotion', s.reduceMotion) +
     settingRange('Frequenza animazioni (Hz)', 'animations', s.animations, 5, 120, 5) +
     settingRange('Densità decorazioni (%)', 'decoration', s.decoration, 0, 100, 5) +
     settingRange('Risoluzione interna', 'resolution', s.resolution, .5, 2, .01) +
@@ -31,7 +33,9 @@ function openSettings() {
     button('controls', 'Configura comandi') +
     '<h3 class="titleline">Replay e sviluppo</h3>' + checkbox('Registra partite', 'recordReplay', s.recordReplay) +
     settingRange('Budget archivio replay (MiB)', 'replayBudget', s.replayBudget, .5, 3, .25) +
-    checkbox('Modalità sviluppatore', 'debug', s.debug) + (s.debug ? button('debug-checks', 'Verifiche diagnostiche') : '') +
+    checkbox('Modalità sviluppatore', 'debug', s.debug) + '<div class="row opts">' +
+    button('diagnostic-report', 'Pannello diagnostico') + '</div>' +
+    (s.debug ? button('debug-checks', 'Verifiche diagnostiche') : '') +
     '<h3 class="titleline">Salvataggio</h3><div class="row opts">' +
     button('profile-export', 'Esporta profilo') +
     (game ? '' : button('profile-import', 'Importa profilo') + button('profile-recover', 'Ripristina backup') +

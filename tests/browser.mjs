@@ -34,11 +34,13 @@ async function evaluate(expression) {
   return response.result.value;
 }
 
-async function openGame(directory) {
-  await send('Page.navigate', {url: pathToFileURL(path.resolve(directory, 'index.html')).href});
+async function openGame(directory, url) {
+  const target = url || pathToFileURL(path.resolve(directory, 'index.html')).href;
+  const navigation = await send('Page.navigate', {url: target});
+  if (navigation.errorText) throw new Error(navigation.errorText);
   for (let i = 0; i < 80; i++) {
     await delay(50);
-    if (await evaluate("document.readyState === 'complete' && typeof Game === 'function'")) return;
+    if (await evaluate("document.readyState === 'complete' && typeof Game === 'function' && location.href === " + JSON.stringify(target))) return;
   }
   throw new Error('Il gioco non si è avviato');
 }
@@ -48,15 +50,27 @@ async function saveScreenshot(name) {
   await fs.writeFile(path.join(options.screenshots, name + '.png'), Buffer.from(result.data, 'base64'));
 }
 
-async function benchmark(directory) {
-  await openGame(directory);
+async function benchmark(directory, url) {
+  await openGame(directory, url);
   return evaluate(String.raw`(() => {
+    profile.s.settings = defaultSettings();
+    profile.status.recordReplay = false;
     let seed = 41;
     Math.random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
     const samples = [];
+    let terrainHash;
     for (let round = 0; round < 6; round++) {
       seed = 41;
+      const created = performance.now();
       const g = new Game('solo');
+      const initMs = performance.now() - created;
+      if (!round) {
+        let hash = 2166136261;
+        for (const mask of [g.island.wet, g.island.hills, g.island.roadCell]) {
+          for (const value of mask) hash = Math.imul(hash ^ value, 16777619);
+        }
+        terrainHash = hash >>> 0;
+      }
       g.testing = true;
       g.watching = true;
       g.actors.forEach(a => Object.assign(a, a.dest, {state: 'ground'}));
@@ -72,11 +86,43 @@ async function benchmark(directory) {
       for (let i = 0; i < 90; i++) drawGame(g);
       screenCanvas.getContext('2d').getImageData(0, 0, 1, 1);
       const rendered = performance.now();
-      if (round) samples.push([(stepped - start) / 180, (rendered - stepped) / 90]);
+      if (round) samples.push([(stepped - start) / 180, (rendered - stepped) / 90, initMs]);
     }
     const median = i => samples.map(sample => sample[i]).sort((a,b) => a-b)[2].toFixed(3);
-    return {simulationMs: median(0), renderingMs: median(1), samples};
+    return {simulationMs: median(0), renderingMs: median(1), initMs: median(2), terrainHash, samples};
   })()`);
+}
+
+async function liveBenchmark() {
+  await send('Emulation.setDeviceMetricsOverride', {width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false});
+  await openGame(root, options.url);
+  for (const preset of ['Alta', 'Prestazioni']) {
+    await evaluate(`(() => {
+      let seed = 42;
+      Math.random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+      profile.s.settings = {...defaultSettings(), ...GRAPHICS_PRESETS[${JSON.stringify(preset)}], quality: ${JSON.stringify(preset)},
+        recordReplay: false, fpsLimit: 60};
+      startGame(null, 'training');
+      game.time = 30;
+      game.player.protect = 100;
+      const pos = game.island.safePoint(15163, 8890);
+      for (const a of game.actors) {
+        const angle = a.id * 2.399963, r = a.player ? 0 : 78 + a.id * 9;
+        Object.assign(a, {x: pos.x + Math.cos(angle) * r, y: pos.y + Math.sin(angle) * r, state: 'ground'});
+      }
+      Object.assign(game.cam, pos);
+      game.indexActors();
+    })()`);
+    await delay(8000);
+    const snapshot = await evaluate(`(() => {
+      const report = diagnosticSnapshot(game);
+      return {preset: report.graphics.preset, fps: report.fps, elapsed: game.time - 30,
+        resolution: [screenCanvas.width, screenCanvas.height], render: report.render, memory: report.memory,
+        actors: report.entities.actors, startActors: game.actors.length};
+    })()`);
+    console.log('IN PARTITA ' + JSON.stringify(snapshot));
+    await evaluate('leaveGame(); void 0');
+  }
 }
 
 try {
@@ -115,7 +161,7 @@ try {
   const runtime = await evaluate('navigator.userAgent');
   console.log(runtime);
   await send('Emulation.setDeviceMetricsOverride', {width: 1280, height: 720, deviceScaleFactor: 1, mobile: false});
-  await openGame(root);
+  await openGame(root, options.url);
   if (options.atlas) {
     const png = await evaluate(`(() => {
       const island = new Island(731), poster = island.surface(1420, 1490), c = poster.getContext('2d');
@@ -129,14 +175,14 @@ try {
       c.fillText('FRONTIERA ZERO  /  CARTA OPERATIVA DI KAIRON', 70, 38);
       c.fillStyle = '#f4ebd0';
       c.font = 'bold 46px sans-serif';
-      c.fillText('Oltre la Frontiera', 70, 91);
+      c.fillText('Neo Frontiera · 2.0 Test', 70, 91);
       c.drawImage(map, 70, 113);
       c.strokeStyle = '#afdfd3';
       c.strokeRect(70, 113, 1280, 1280);
       c.textAlign = 'left';
       c.font = 'bold 20px sans-serif';
-      const legend = [['#a1e9d8', 'Nuova località'], ['#fff0c8', 'Località storica'],
-        ['#606d6b', 'Strada'], ['#a79478', 'Ponte'], ['#f67a38', 'Lava'], ['#c489ff', 'Anomalia']];
+      const legend = [['#a1e9d8', 'Espansione 1.2'], ['#fff0c8', 'Località storica'],
+        ['#455b66', 'Strada'], ['#b8a17d', 'Ponte'], ['#f67a38', 'Lava'], ['#c489ff', 'Anomalia']];
       legend.forEach(([color, label], i) => {
         c.fillStyle = color;
         c.fillRect(70 + i * 220, 1430, 16, 16);
@@ -151,6 +197,8 @@ try {
   const reports = await evaluate(tests);
   const ascentTests = await fs.readFile(new URL('./ascent.js', import.meta.url), 'utf8');
   reports.push(...await evaluate(ascentTests));
+  const neoTests = await fs.readFile(new URL('./neo.js', import.meta.url), 'utf8');
+  reports.push(...await evaluate(neoTests));
   console.log('SUPERFICIE ' + await evaluate(`(() => {const a = new Island(731), b = new Island(731,null,true); let prima=0,dopo=0; for(let y=64;y<a.size;y+=128) for(let x=64;x<a.size;x+=128) {prima+=!b.water(x,y); dopo+=!a.water(x,y);} return ((dopo/prima-1)*100).toFixed(1)+'%';})()`));
   for (const result of reports) console.log((result.error ? 'FAIL' : 'PASS') + ' ' + result.name + (result.error ? '\n  ' + result.error : ''));
 
@@ -217,12 +265,28 @@ try {
   await send('Emulation.setTouchEmulationEnabled', {enabled: false});
   await send('Emulation.setDeviceMetricsOverride', {width: 1280, height: 720, deviceScaleFactor: 1, mobile: false});
 
+  await send('Network.enable');
+  await send('Network.emulateNetworkConditions', {offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0});
+  await evaluate("action('training'); void 0");
+  assert.equal(await evaluate("!navigator.onLine && game.mode === 'training' && !$('arena').hidden"), true,
+    'Avvio partita con rete disattivata');
+  await delay(350);
+  assert(await evaluate('game.time > 0'), 'Simulazione con rete disattivata');
+  await evaluate('leaveGame(); void 0');
+  await send('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
+  console.log('PASS Partita e simulazione con rete disattivata dopo il caricamento');
+
   assert.deepEqual(errors, [], 'Eccezioni JavaScript nella pagina');
   assert.equal(reports.filter(report => report.error).length, 0, 'Regressioni browser');
-  if (options.baseline) {
-    console.log('BASELINE ' + JSON.stringify(await benchmark(options.baseline)));
-    console.log('ATTUALE  ' + JSON.stringify(await benchmark(root)));
+  if (options.baseline || options['baseline-url']) {
+    const baseline = await benchmark(options.baseline, options['baseline-url']);
+    const current = await benchmark(root, options.url);
+    console.log('BASELINE ' + JSON.stringify(baseline));
+    console.log('ATTUALE  ' + JSON.stringify(current));
+    if (options['same-terrain'] !== undefined) assert.equal(current.terrainHash, baseline.terrainHash, 'Maschere del terreno modificate');
   }
+  if (options.live !== undefined) await liveBenchmark();
+  assert.deepEqual(errors, [], 'Eccezioni JavaScript durante il benchmark');
 } finally {
   socket?.close();
   if (chrome && chrome.exitCode === null && chrome.pid) {

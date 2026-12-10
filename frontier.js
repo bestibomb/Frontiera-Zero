@@ -2,27 +2,20 @@
 const FRONTIER_SIZE = 17920;
 const sameLayer = (a, b) => (a.layer || '') === (b.layer || '');
 const FRONTIER_SITES = [
-  ['SELVA DI GIADA', 3700, 4480, 1060, '#397b62', '#a8cf77', 'Canopia', 'grove', 'wood'],
-  ['CRIPTA NORD', 7000, 2960, 810, '#61777e', '#79ddd1', 'Reparto criogenico', 'radar', 'field'],
-  ['BORGO AURORA', 10440, 4500, 830, '#a39986', '#ffd391', 'Piazza del mercato', 'market', 'town'],
-  ['LAGO SPECCHIO', 7760, 6940, 1190, '#5e9d8b', '#a8f3eb', 'Piattaforma Specchio', 'antenna', 'field'],
-  ['CIME DI RAME', 11840, 7340, 1020, '#a77d5f', '#fdba76', 'Cava Est', 'mine', 'works'],
-  ['PORTO AMBRA', 3420, 9280, 900, '#7b8d85', '#ffe184', 'Scalo commerciale', 'crane', 'port'],
-  ['OFFICINE ORIONE', 10200, 9880, 920, '#6d827e', '#ffd373', 'Linea di montaggio', 'robot', 'works'],
-  ['BAIA DEL FARO', 5960, 12120, 960, '#a79873', '#ffedb0', 'Faro della Baia', 'beacon', 'wood'],
-  ['ISOLA ECO', 12400, 12400, 790, '#655c88', '#ca9afe', 'Nucleo Eco', 'core', 'field'],
-  ['DISTRETTO NEON', 2420, 6530, 1020, '#514675', '#ff74ec', 'Torre olografica', 'neon', 'neon'],
-  ['AVAMPOSTO POLARE', 10470, 1810, 1190, '#c6dee3', '#d2f7ff', 'Radar climatico', 'radar', 'polar'],
-  ['CRATERE ZERO', 10350, 15180, 1190, '#55444c', '#ffc069', 'Caldera', 'core', 'volcanic'],
-  ['STAZIONE ZENITH', 15160, 8780, 1120, '#8295a1', '#ffaf77', 'Rampa di lancio', 'rocket', 'zenith']
+  ['SELVA DI GIADA', 3700, 4480, 1060, '#278163', '#a8cf77', 'Canopia', 'grove', 'wood'],
+  ['CRIPTA NORD', 7000, 2960, 810, '#647f90', '#79ddd1', 'Reparto criogenico', 'cryo', 'field'],
+  ['BORGO AURORA', 10440, 4500, 830, '#b8b188', '#ffd391', 'Piazza del mercato', 'market', 'town'],
+  ['LAGO SPECCHIO', 7760, 6940, 1190, '#61b0a1', '#a8f3eb', 'Piattaforma Specchio', 'antenna', 'field'],
+  ['CIME DI RAME', 11840, 7340, 1020, '#bd875f', '#fdba76', 'Cava Est', 'mine', 'works'],
+  ['PORTO AMBRA', 3420, 9280, 900, '#8fa6a4', '#ffe184', 'Scalo commerciale', 'crane', 'port'],
+  ['OFFICINE ORIONE', 10200, 9880, 920, '#8d929c', '#ffd373', 'Linea di montaggio', 'robot', 'works'],
+  ['BAIA DEL FARO', 5960, 12120, 960, '#d5bb83', '#ffedb0', 'Faro della Baia', 'beacon', 'wood'],
+  ['ISOLA ECO', 12400, 12400, 790, '#805fa6', '#ca9afe', 'Nucleo Eco', 'core', 'field'],
+  ['DISTRETTO NEON', 2420, 6530, 1020, '#555082', '#ff74ec', 'Torre olografica', 'neon', 'neon'],
+  ['AVAMPOSTO POLARE', 10470, 1810, 1190, '#d9eff1', '#d2f7ff', 'Radar climatico', 'radar', 'polar'],
+  ['CRATERE ZERO', 10350, 15180, 1190, '#59434e', '#ffc069', 'Caldera', 'core', 'volcanic'],
+  ['STAZIONE ZENITH', 15160, 8780, 1120, '#95b3b8', '#ffaf77', 'Rampa di lancio', 'rocket', 'zenith']
 ];
-
-const FRONTIER_PALETTES = {
-  neon: ['#413b63', '#ac6bcc', '#312e53'],
-  polar: ['#a0bbc5', '#e7f2ef', '#718f9e'],
-  volcanic: ['#644c51', '#ad765e', '#423742'],
-  zenith: ['#a6b0b0', '#e1d9cc', '#617784']
-};
 
 function expandFrontier(island) {
   const prop = (...args) => island.addProp(...args);
@@ -279,118 +272,66 @@ function paintFrontierTerrain(island, c) {
     shade.addColorStop(0, color);
     shade.addColorStop(1, color + '00');
     island.oval(c, x, y, radius, radius, shade);
-    c.fillStyle = '#e2e8cf2c';
-    for (let k = 0; k < 84; k++) {
-      const t = k * 2.399963, r = radius * Math.sqrt((k + 1) / 85) * .85;
-      c.fillRect(x + Math.cos(t) * r, y + Math.sin(t) * r, 7 + k % 5 * 2, 2 + k % 3);
-    }
   }
   for (const h of island.hazards || []) {
-    island.oval(c, h.x, h.y, h.rx + 40, h.ry + 40, h.kind === 'ice' ? '#bdd7d9' : '#372f3c');
+    const lava = h.kind === 'lava', ice = h.kind === 'ice';
+    island.oval(c, h.x, h.y, h.rx + 46, h.ry + 40, ice ? '#a7ccdb' : '#3f384a');
+    island.oval(c, h.x, h.y, h.rx + 17, h.ry + 14, ice ? '#e2fbf6' : '#754853');
     island.oval(c, h.x, h.y, h.rx, h.ry, h.color);
-    for (let i = 0; i < 10; i++) {
-      const a = i * 2.399963, x = h.x + Math.cos(a) * h.rx * .7, y = h.y + Math.sin(a) * h.ry * .68;
-      island.stroke(c, [[x - 25, y + 7], [x, y], [x + 29, y + 6]], 3, h.kind === 'ice' ? '#dcf8fa' : '#ffe094');
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.399963, x = h.x + Math.cos(a) * h.rx * .73, y = h.y + Math.sin(a) * h.ry * .68;
+      const length = h.rx * (.07 + i % 4 * .025);
+      island.stroke(c, [[x - length, y + 7], [x, y], [x + length, y + 6]], lava ? 6 : 3,
+        ice ? '#e7fcff' : lava ? '#ffb267' : '#e5afff');
     }
   }
 }
 
-function drawFrontierLandmark(c, o, t = 0, reduced = false) {
-  const {x, y, accent, icon, r} = o;
+function drawFrontierLandmark(c, o, t = 0, graphics = null) {
   c.save();
-  c.translate(x, y);
-  c.fillStyle = '#17232855';
-  c.beginPath(); c.ellipse(8, 11, r, r * .48, 0, 0, Math.PI * 2); c.fill();
-  c.lineWidth = 3;
-  c.fillStyle = '#394750';
-  c.strokeStyle = accent;
-  if (icon === 'deck') {
-    c.fillStyle = '#ad9376';
-    c.fillRect(-r, -20, r * 2, 40);
-    c.strokeRect(-r, -20, r * 2, 40);
-    for (let i = -r + 10; i < r; i += 9) c.fillRect(i, -19, 3, 38);
-  } else if (icon === 'core') {
-    for (let i = 0; i < 3; i++) {
-      c.beginPath(); c.ellipse(0, 0, r * (.46 + i * .24), r * (.29 + i * .17), 0, 0, Math.PI * 2);
-      c.fillStyle = i ? '#41465044' : '#3a294b';
-      c.fill(); c.stroke();
-    }
-    c.fillStyle = accent;
-    c.beginPath(); c.moveTo(-14, 3); c.lineTo(-7, -34); c.lineTo(12, -43); c.lineTo(26, -5); c.lineTo(4, 17); c.closePath(); c.fill();
-  } else if (icon === 'rocket') {
-    c.strokeRect(-66, -48, 132, 96);
-    c.fillRect(-66, -48, 132, 96);
-    for (let i = -54; i < 58; i += 14) c.strokeRect(i, 36, 7, 7);
-    c.fillStyle = '#d9e3de';
-    c.beginPath(); c.moveTo(-25, 30); c.lineTo(-12, -38); c.lineTo(0, -72); c.lineTo(13, -38);
-    c.lineTo(27, 30); c.lineTo(13, 24); c.lineTo(0, 36); c.lineTo(-13, 24); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#537e9a'; c.fillRect(-6, -29, 12, 14);
-  } else if (icon === 'beacon') {
-    if (!reduced) {
-      c.save(); c.rotate(t * .62);
-      const beam = c.createLinearGradient(0, 0, 362, 0);
-      beam.addColorStop(0, '#fff2a875'); beam.addColorStop(1, '#fff2a800');
-      c.fillStyle = beam;
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(362, -36); c.lineTo(362, 36); c.closePath(); c.fill(); c.restore();
-    }
-    c.fillStyle = '#e6debf'; c.fillRect(-18, -38, 36, 65);
-    c.fillStyle = '#be6357'; c.fillRect(-18, -22, 36, 12); c.fillRect(-18, 12, 36, 10);
-    c.fillStyle = accent; c.fillRect(-12, -41, 24, 15); c.strokeRect(-12, -41, 24, 15);
-  } else if (icon === 'ship') {
-    c.beginPath(); c.moveTo(-r, 0); c.lineTo(-r + 43, -52); c.lineTo(r - 26, -52);
-    c.lineTo(r, -19); c.lineTo(r, 48); c.lineTo(-r + 48, 48); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#718284'; c.fillRect(-r + 45, -43, r * 1.61, 82);
-    for (let i = -75; i <= 76; i += 52) {
-      c.fillStyle = i % 2 ? '#a9795b' : '#739395'; c.fillRect(i, -29, 43, 26); c.strokeRect(i, -29, 43, 26);
-    }
-  } else if (['radar', 'antenna', 'neon'].includes(icon)) {
-    c.fillRect(-52, -27, 104, 57);
-    c.strokeRect(-52, -27, 104, 57);
-    c.save(); c.rotate(icon === 'neon' ? 0 : t * .48);
-    c.beginPath(); c.ellipse(0, 0, 35, icon === 'neon' ? 23 : 12, 0, 0, Math.PI * 2); c.stroke();
-    if (icon === 'neon') {
-      c.fillStyle = '#a576ff47'; c.fill();
-      c.strokeRect(-25, -25 - Math.sin(t * 3) * 4, 50, 37);
-    }
-    c.beginPath(); c.moveTo(-27, 0); c.lineTo(36, 0); c.stroke(); c.restore();
-  } else {
-    c.fillRect(-r * .7, -31, r * 1.4, 62);
-    c.strokeRect(-r * .7, -31, r * 1.4, 62);
-    for (let i = -36; i < 48; i += 24) {
-      c.fillStyle = accent; c.fillRect(i - 6, -16, 13, 32);
-      c.fillStyle = '#33444b'; c.fillRect(i - 3, -9, 8, 16);
-    }
-    if (['mine', 'crane', 'robot'].includes(icon)) {
-      c.beginPath(); c.moveTo(-24, 23); c.lineTo(-17, -47); c.lineTo(46, -47); c.lineTo(38, -20); c.stroke();
-    }
-  }
-  if (!reduced) txt(c, o.sign, 0, r * .58 + 12, accent, 12);
+  c.translate(o.x, o.y);
+  drawNeoLandmark(c, o, t, graphics || {shadows: true, lighting: false});
+  if (graphics) txt(c, o.sign, 0, Math.max(42, o.r * .51 + 14), o.accent, 12);
   c.restore();
 }
 
 function drawFrontierRoom(c, room, view, schematic = false) {
-  c.fillStyle = '#151d29';
+  c.fillStyle = '#141e31';
   c.fillRect(view.x, view.y, view.w, view.h);
   c.fillStyle = room.color;
   c.fillRect(room.x, room.y, room.w, room.h);
-  c.fillStyle = '#eff5df1e';
+  c.fillStyle = '#17364b55';
   for (let i = 20; i < room.w; i += 32) c.fillRect(room.x + i, room.y + 13, 1, room.h - 26);
   for (let i = 20; i < room.h; i += 32) c.fillRect(room.x + 13, room.y + i, room.w - 26, 1);
-  c.fillStyle = '#d1d9a25c';
-  c.fillRect(room.x + 12, room.y + room.h / 2 - 24, room.w - 24, 48);
+  c.fillStyle = '#d1f6fc24';
+  const aisle = room.y + room.h / 2;
+  for (const offset of [-25, 23]) c.fillRect(room.x + 12, aisle + offset, room.w - 24, 2);
   for (const p of room.parts) {
     if (p.fixture) {
-      c.fillStyle = '#394c55';
+      c.fillStyle = '#2c4057';
       c.fillRect(p.x, p.y, p.w, p.h);
-      c.fillStyle = '#b6dadd';
+      c.fillStyle = '#667e98';
+      c.fillRect(p.x + 2, p.y + 2, p.w - 4, p.h - 7);
+      c.fillStyle = '#a4f6e5';
       for (let i = 4; i < p.w - 6; i += 15) c.fillRect(p.x + i, p.y + 5, 8, 4);
       continue;
     }
-    c.fillStyle = p.gate ? p.open || schematic ? '#77daba' : '#e28e51' : '#283a44';
+    if (p.gate && p.open && !schematic) {
+      c.strokeStyle = '#8ff0b0';
+      c.lineWidth = 1;
+      c.strokeRect(p.x, p.y, p.w, p.h);
+      c.fillStyle = '#91eebc';
+      c.fillRect(p.x, p.y, p.w, 4);
+      c.fillRect(p.x, p.y + p.h - 4, p.w, 4);
+      continue;
+    }
+    c.fillStyle = p.gate ? p.open || schematic ? '#77daba' : '#d79165' : '#253649';
     c.fillRect(p.x, p.y, p.w, p.h);
-    if (!p.gate) {
-      c.fillStyle = '#e9e7ce70';
-      c.fillRect(p.x, p.y, p.w, 2);
+    c.fillStyle = p.gate ? '#fff1b079' : '#cce4e87c';
+    c.fillRect(p.x, p.y, p.w, 2);
+    if (p.gate && !schematic) {
+      c.fillStyle = '#554659';
+      for (let i = p.y + 8; i < p.y + p.h - 6; i += 13) c.fillRect(p.x + 2, i, p.w - 4, 3);
     }
   }
   txt(c, room.name, room.x + room.w / 2, room.y + 39, '#ffffff', 19);
@@ -409,26 +350,20 @@ function drawFrontierDevice(c, o, t) {
 
 function drawFrontierScenery(c, island, seen, t, graphics) {
   for (const o of island.landmarks || []) if (seen(o, o.icon === 'beacon' ? 380 : 160)) {
-    drawFrontierLandmark(c, o, t, !graphics.lighting);
+    drawFrontierLandmark(c, o, t, graphics);
   }
-  if (!graphics.atmosphere) return;
-  const lake = {x: 7760, y: 6940};
-  if (seen(lake, 975)) {
-    c.strokeStyle = '#b3eaf25e';
-    c.lineWidth = 2;
-    for (let i = 0; i < 48; i++) {
-      const x = lake.x + (i * 193 % 1660) - 830, y = lake.y + (i * 83 % 1300) - 650;
-      if (!seen({x, y}, 12) || !island.water(x, y)) continue;
-      const drift = Math.sin(i + t * 1.4) * 7;
-      c.beginPath(); c.moveTo(x + drift - 10, y); c.quadraticCurveTo(x + drift, y - 3, x + drift + 10, y); c.stroke();
-    }
-  }
+  if (!graphics.atmosphere || !graphics.particles) return;
   for (const h of island.hazards || []) {
-    if (h.kind === 'ice' || !seen(h, h.rx + 40)) continue;
-    for (let i = 0; i < 18; i++) {
-      const a = i * 2.4 + t * .13, r = (.3 + (i % 7) * .1);
+    if (!seen(h, Math.max(h.rx, h.ry) + 60)) continue;
+    const count = Math.ceil(18 * graphics.particles / 100);
+    const color = h.kind === 'ice' ? '#effeffac' : h.kind === 'lava' ? '#ffcb7baa' : '#e2a8ffae';
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4 + t * .13, r = .3 + (i % 7) * .1;
       const x = h.x + Math.cos(a) * r * h.rx, y = h.y + Math.sin(a) * r * h.ry;
-      if (island.hazardAt(x, y, h.kind)) dot(c, x, y - 11 * ((t + i * .27) % 1), 2 + i % 3, '#ffe4a3aa');
+      if (!seen({x, y}, 18) || !island.hazardAt(x, y, h.kind)) continue;
+      const drift = ((t + i * .27) % 1) * 18;
+      dot(c, x, y - drift, 1.5 + i % 3, color);
+      if (h.kind === 'lava' && i % 5 === 0 && graphics.particles >= 60) dot(c, x + drift * .2, y - drift * 2, 5 + drift * .3, '#4a3e5450');
     }
   }
 }

@@ -1,8 +1,16 @@
-# Frontiera Zero 1.3 · Ascesa delle Leggende
-# "Progetto Creato Con l'uso di IA"
+# Frontiera Zero 2.0 Test · Neo Frontiera
 
-Frontiera Zero è un Battle Royale 2D offline per browser. L'isola di Kairon ospita bot, costruzioni, veicoli, bottino, Operazioni e progressione locale.
+Frontiera Zero è un Battle Royale 2D offline per browser. L'isola di Kairon ospita bot, costruzioni, veicoli, bottino, Operazioni e progressione locale. Il progetto è open source e sviluppato con il supporto di strumenti di IA.
 
+## Avvio
+
+Estrai l'archivio in una cartella e apri `index.html` in un browser moderno. Se il browser limita i file locali, avvia `python3 -m http.server 3000 --bind 127.0.0.1` nella cartella del gioco e apri `http://localhost:3000`. Puoi usare **Allenamento** dalla lobby per provare mira, interazioni e costruzioni.
+
+- [Carta ufficiale di Kairon](mappa-neo-frontiera.png)
+- [Località e itinerari](LOCALITA.md)
+- [Guida a grafica, accessibilità e diagnostica](GUIDA-IMPOSTAZIONI.md)
+- [Note di Neo Frontiera](NEO-FRONTIERA.md)
+- [Collaudo e prestazioni misurate](VERIFICHE-2.0-TEST.md)
 
 ## Carriera e stagioni
 
@@ -16,9 +24,9 @@ Carriera mostra il livello, il prestigio, le medaglie, i record, le statistiche 
 
 Per costi, soglie, compatibilità e configurazione, consulta la [guida della progressione](GUIDA-PROGRESSIONE.md).
 
-## Esplorare Oltre la Frontiera
+## Esplorare Kairon
 
-Apri la [carta dell'isola](mappa-oltre-la-frontiera.png) o seleziona **Esplora la mappa** dalla lobby. Le quattro nuove località sono segnate in ciano. In partita la mappa mostra il cerchio della tempesta, le Operazioni attive e i marcatori. Sottoterra e ai piani alti la minimappa passa alla planimetria del livello. Usa lo zoom della mappa tattica per leggere i punti secondari. I passaggi segreti restano da scoprire sul campo.
+Apri la [carta dell'isola](mappa-neo-frontiera.png) o seleziona **Esplora la mappa** dalla lobby. Le quattro località dell’espansione 1.2 sono segnate in ciano. In partita la mappa mostra il cerchio della tempesta, le Operazioni attive e i marcatori. Sottoterra e ai piani alti la minimappa passa alla planimetria del livello. Usa i pulsanti o la rotellina per leggere i punti secondari. Trascina la carta o focalizzala e usa le frecce. I passaggi segreti restano da scoprire sul campo.
 
 - **Cambia livello con Usa.** Bot, combattimento e bottino seguono il piano attivo. Le porte blindate si possono aprire e richiudere. In un caveau protetto, aziona prima il generatore. La tempesta continua a colpire secondo la proiezione del cerchio sulla superficie.
 - **Muoviti tra le regioni.** Ponti, pontili, barche, tunnel, portali e teleferiche hanno percorsi utilizzabili. Prima di attivare un collegamento puoi leggere la destinazione. L'acqua rallenta chi nuota e il ghiaccio trattiene per un istante la direzione del movimento. A Cratere Zero usa la passerella centrale o la via perimetrale.
@@ -29,8 +37,8 @@ La [guida alle località](LOCALITA.md) riassume gli itinerari e le caratteristic
 
 ## Preferenze e dati locali
 
-- **Grafica.** I preset impostano ombre, particelle, meteo, illuminazione, animazioni, decorazioni e risoluzione. La risoluzione è un limite alla densità del Canvas. Il limite FPS riguarda il rendering. Il risparmio energetico limita il rendering a 30 FPS e riduce la risoluzione. Il pannello sviluppatore mostra i tempi per fotogramma, le entità e il log degli errori. Le verifiche diagnostiche si aprono da Impostazioni o dalla pausa.
-- **Profilo.** Aprendo l'aggiornamento nello stesso percorso o sotto la stessa origine del profilo precedente, il gioco legge il salvataggio esistente e lo migra allo schema 3. La conversione mantiene il livello raggiunto e la frazione di avanzamento, oltre al pass originale e alle ricompense già riscosse. Il browser gestisce la disponibilità e l'isolamento dello spazio locale. Per trasferire i progressi tra browser, percorsi o origini, usa **Impostazioni → Esporta profilo**, poi **Importa profilo**. L'importazione legge il profilo JSON originale e i profili con schema 1, 2 o 3. Esporta il profilo dalla versione precedente prima di aprire il nuovo ZIP in una cartella diversa. Il browser può isolare lo spazio locale di percorsi diversi. L'ultimo profilo valido precedente è disponibile come backup. Il ripristino delle impostazioni lascia intatta la progressione.
+- **Grafica.** Impostazioni offre cinque preset e una configurazione personalizzata. Il pannello diagnostico è disponibile da Impostazioni e dalla pausa, con esportazione JSON locale.
+- **Profilo.** Aprendo l'aggiornamento nello stesso percorso o sotto la stessa origine del profilo precedente, il gioco legge il salvataggio esistente. Per gli schemi precedenti allo schema 3, la conversione mantiene il livello raggiunto e la frazione di avanzamento, oltre al pass originale e alle ricompense già riscosse. Il browser gestisce la disponibilità e l'isolamento dello spazio locale. Per trasferire i progressi tra browser, percorsi o origini, usa **Impostazioni → Esporta profilo**, poi **Importa profilo**. L'importazione legge il profilo JSON originale e i profili con schema 1, 2 o 3. Esporta il profilo dalla versione precedente prima di aprire il nuovo ZIP in una cartella diversa. Il browser può isolare lo spazio locale di percorsi diversi. L'ultimo profilo valido precedente è disponibile come backup. Il ripristino delle impostazioni lascia intatta la progressione.
 - **Replay.** Apri **Replay** dal fondo della lobby. La registrazione raccoglie eventi ed eliminazioni e campiona le posizioni e i livelli quattro volte al secondo. Le registrazioni 1.1 conservano l'isola storica. Seleziona un evento o un punto della timeline, cambia la velocità o scegli la visuale del giocatore, di un bot o libera. In visuale libera trascina il campo per spostare l'inquadratura. L'impostazione **Budget archivio replay** limita sia l'archivio via browser sia la finestra della registrazione corrente. L'archivio espelle prima le registrazioni più vecchie. Le partite più lunghe del budget conservano il segmento finale.
 - **Editor mappa.** Apri **Editor mappa** dal fondo della lobby. Posiziona o seleziona oggetti, cambia coordinate e proprietà, duplica o annulla interventi, poi salva, esporta o avvia una prova. Le mappe sono modifiche applicate sopra una nuova istanza dell'isola ufficiale. Le prove in Allenamento o Battle Royale usano il layout personalizzato e lasciano invariati ricompense e statistiche di carriera. L'archivio contiene fino a 12 mappe con 240 oggetti ciascuna. Le modifiche della modalità Creativa preesistente si conservano nel profilo e sono indipendenti dall'editor della lobby.
 
@@ -83,10 +91,11 @@ La chiusura della tempesta può rendere impraticabile un obiettivo. Le operazion
 | IA, simulazione e ciclo a passo fisso | `bot-ai.js`, `simulation.js`, `loop.js`, `spatial.js` |
 | Isola, terreno, percorsi e mappe personalizzate | `map.js`, `custom-map.js`, `map-editor.js` |
 | Rendering Canvas, HUD, audio e diagnostica | `renderer.js`, `art.js`, `audio.js`, `diagnostics.js` |
+| Materiali, rilievi, edifici e punti di riferimento | `neo-terrain.js`, `neo-structures.js` |
 | Tastiera, mouse, touch e controller | `input.js`, `gamepad.js` |
 | Registrazione e visualizzazione delle partite | `replay.js` |
 | Località, ambienti verticali, pericoli e dispositivi | `frontier.js` |
-| Lobby, menu e transizioni della partita | `game.js`, `style.css`, `tools.css` |
+| Lobby, menu e transizioni della partita | `game.js`, `style.css`, `tools.css`, `neo.css` |
 
 # Progetto Open-Source in continuo sviluppo
 # Aperto a TUTTI per Modifiche.

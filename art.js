@@ -1,10 +1,10 @@
 // Illustrazioni e animazioni Canvas
 // All sprite coordinates are local to the illustrated object. Positive x faces east.
 const Art = (() => {
-  const ink = '#152c34',
+  const ink = '#172c42',
     steel = '#acc3c1',
     lamp = '#baf5e7';
-  const palettes = ['#ec854c', '#48c9bd', '#bd89e7', '#f4bd54', '#de6481', '#79a8ea', '#94c56c'];
+  const palettes = ['#ff9b63', '#54e0c3', '#c59af4', '#ffcf58', '#ee759e', '#81b9ff', '#ade383'];
   const rarityColors = ['#bac3c8', '#72d28e', '#67b8fa', '#b581f1', '#ffa458', '#f7da67', '#65ece9'];
   const spriteCache = new Map();
   function hash(value) {
@@ -86,6 +86,7 @@ const Art = (() => {
       h
     };
     spriteCache.set(key, sprite);
+    if (spriteCache.size > 192) spriteCache.delete(spriteCache.keys().next().value);
     return sprite;
   }
   function stamp(c, sprite, x, y, scale = 1) {
@@ -93,14 +94,14 @@ const Art = (() => {
   }
   function shadow(c, x, y, rx, ry) {
     if (!profile.status.shadows) return;
-    oval(c, x + 3, y + 4, rx, ry, 'rgba(20,36,49,.24)');
+    oval(c, x + 7, y + 6, rx * 1.12, ry, '#182f5049');
   }
   function visor(c, x, y, s, trim) {
     withOrigin(c, x, y, 0, () => {
       c.scale(s, s);
       shape(c, [-8, -5, -4, -9, 3, -9, 8, -5, 9, 3, 5, 8, -2, 9, -7, 5], '#304e59', ink, 2);
-      shape(c, [-7, -4, -3, -8, 2, -8, 5, -5, 0, -2, -6, 0], '#6b969a');
-      shape(c, [5, -6, 9, -4, 10, 2, 7, 5, 4, 3, 5, -1], '#122935');
+      shape(c, [-7, -4, -3, -8, 2, -8, 5, -5, 0, -2, -6, 0], '#93bdc7');
+      shape(c, [5, -6, 9, -4, 10, 2, 7, 5, 4, 3, 5, -1], '#132941');
       line(c, [7, -5, 8, -2, 9, 1, 7, 3], trim, 1.8);
       line(c, [-7, 1, -4, 5, 0, 6], '#527a83', 1.2);
     });
@@ -196,14 +197,15 @@ const Art = (() => {
       lift = Math.max(0, Number(a.jump) || 0) * 8;
     const base = accent(a.color || a.skin),
       moving = Number(a.walk) || 0;
-    const feet = Math.sin(t * 13 + hash(a.name) % 7) * Math.min(1, Math.abs(moving)) * 4;
+    const motion = !motionReduced();
+    const feet = motion ? Math.sin(t * (a.sprint ? 17 : 13) + hash(a.name) % 7) * Math.min(1, Math.abs(moving)) * 4 : 0;
     if (opts.shadow !== false) shadow(c, a.x + Math.sin(t / 45) * 3 + lift * .28, a.y + Math.cos(t / 45) * 2 + lift * .25, 12 - lift * .2, 8);
     if (opts.player || opts.ally) {
       oval(c, a.x, a.y + 2, 15, 13, null, opts.player ? 'rgba(130,241,222,.75)' : 'rgba(115,183,246,.7)', 1.3);
     }
     withOrigin(c, a.x, a.y - lift, angle, () => {
       if (a.down) c.scale(1.15, .66);else if (a.crouch) c.scale(.86, .87);
-      if (a.emote) {
+      if (a.emote && motion) {
         const mode = a.outfit?.emote ? (a.outfit.emote.legacy?.[1] ?? a.outfit.emote.motion) : 0;
         if (mode === 1) c.rotate(t * 7);else if (mode === 2) c.translate(Math.sin(t * 12) * 3, Math.abs(Math.cos(t * 10)) * -3);else c.rotate(Math.sin(t * 10) * .17);
       }
@@ -212,14 +214,17 @@ const Art = (() => {
       const backpack = a.bag && a.bag !== 'none' && a.bag !== 'nessuno';
       cornerBox(c, backpack ? -15 : -12, -7, backpack ? 8 : 6, 14, 2, backpack ? accent(a.bag, '#586e63') : '#586961', ink, 1.7);
       shape(c, [-10, -6, -6, -10, 1, -12, 7, -8, 8, 7, 2, 11, -7, 9, -10, 5], '#36525c', ink, 2);
-      shape(c, [-7, -8, 0, -11, 3, -9, 2, -6, -5, -4], base);
+      shape(c, [-7, -8, 0, -11, 5, -8, 2, -5, -5, -4], base);
+      line(c, [-8, -8, -4, -10, 0, -11], '#dbfafa', 1.4);
       shape(c, [-8, 7, 0, 5, 6, 8, 1, 11, -5, 10], base);
       if (!a.down) {
-        withOrigin(c, 15 - (a.recoil || 0) * 2, 4, 0, () => {
+        const reload = a.task?.kind === 'reload' && motion ? Math.sin(Math.PI * a.task.t / a.task.total) : 0;
+        withOrigin(c, 15 - (a.recoil || 0) * 5 - reload * 4, 4 + reload * 2, reload * .48, () => {
           if (a.weapon === 'pickaxe') {
-            c.rotate(.64);
+            c.rotate(.64 - (motion ? (a.recoil || 0) * 6 : 0));
             weapon(c, 'pickaxe', 1, 0, 22, a.outfit?.wraps?.pickaxe?.colors[0] || a.pickColor || '#bbd6cf');
           } else if (a.weapon) weapon(c, a.weapon, 1, 0, 23, a.outfit?.wraps?.[a.weapon]?.colors[0] || '#839c9f');
+          if (opts.flash && motion) shape(c, [12, 0, 20, -4, 18, -1, 24, 0, 18, 2, 20, 4], '#fff0a7');
         });
         line(c, [0, -8, 6, -9, 10, -4, 14, 1], ink, 6);
         line(c, [1, -8, 6, -8, 10, -3], '#587680', 3.3);
@@ -237,7 +242,7 @@ const Art = (() => {
   function conifer(c, variation) {
     shadow(c, 0, 6, 25, 18);
     shape(c, [-4, 10, 2, 10, 5, 31, -1, 33, -5, 30], '#795c48', ink, 1.4);
-    const shades = variation % 2 ? ['#31574a', '#427661', '#639470', '#88a67c'] : ['#285650', '#397463', '#58896c', '#87a477'];
+    const shades = variation % 2 ? ['#235a57', '#35866e', '#68ad7d', '#a8d89d'] : ['#205453', '#347b71', '#5aa27d', '#b5dfa4'];
     const rings = [[22, 15, 2], [18, 10, -6], [13, 7, -14], [8, 5, -21]];
     for (const [w, h, y] of rings) {
       shape(c, [-w, y + h * .35, -w * .86, y, -w * .45, y - h * .8, -w * .18, y - h * .75, 0, y - h * 1.35, w * .35, y - h * .7, w * .66, y - h * .52, w, y + h * .2, w * .56, y + h * .55, w * .32, y + h * .36, 0, y + h, -w * .32, y + h * .58, -w * .65, y + h * .76], shades[0], '#294d43', 1);
@@ -249,7 +254,7 @@ const Art = (() => {
     shadow(c, 0, 5, 26, 21);
     shape(c, [-3, 9, 4, 10, 6, 29, -1, 32, -5, 28], '#89674a', ink, 1.5);
     const lobes = [[-10, 4, 15], [0, 9, 14], [13, 0, 13], [-12, -9, 12], [0, -12, 15], [8, -6, 12], [-5, -3, 12]];
-    const greens = variation % 2 ? ['#557d52', '#6c935b', '#7fa160', '#96b36e'] : ['#487c58', '#639562', '#7b9f62', '#a4b76f'];
+    const greens = variation % 2 ? ['#2d785a', '#46a76b', '#79bd6d', '#bfe68b'] : ['#266c56', '#439765', '#67b77c', '#a2dc92'];
     lobes.forEach(([x, y, r], i) => {
       const points = [];
       for (let j = 0; j < 9; j++) {
@@ -261,7 +266,20 @@ const Art = (() => {
       if (i > 2) line(c, [x - r * .65, y - r * .05, x - r * .41, y - r * .39, x - r * .13, y - r * .42], greens[3], 1.4);
     });
   }
-  function boulder(c, v) {
+  function palm(c, v) {
+    shadow(c, 1, 7, 24, 16);
+    shape(c, [-4, 22, -7, 3, -4, -12, 2, -15, 2, 1, 4, 21], '#9f754c', '#554b42');
+    for (let y = -1; y < 19; y += 6) line(c, [-4, y, 2, y + 1], '#deb483', 1.5);
+    for (let i = 0; i < 8; i++) {
+      withOrigin(c, -1, -12, i * Math.PI / 4 + v * .22, () => {
+        shape(c, [-4, 2, 1, -4, 15, -7, 24, -4, 32, 3, 23, 1, 16, 5, 9, 4],
+          i < 3 ? '#338664' : '#75b96b', '#2b7459', .9);
+        line(c, [0, 0, 15, -2, 24, -1], '#c1e185', 1);
+      });
+    }
+    oval(c, -2, -11, 4, 3, '#b3d47e', '#518861');
+  }
+  function boulder(c, v, moss = false) {
     shadow(c, 0, 6, 23, 14);
     const rock = v % 2 ? '#7b8d85' : '#869397';
     shape(c, [-24, 4, -19, -10, -11, -17, 4, -21, 15, -14, 23, -4, 22, 9, 11, 17, -8, 19, -21, 14], rock, '#485c5d', 1.8);
@@ -271,12 +289,13 @@ const Art = (() => {
     shape(c, [-20, 12, -8, 9, 7, 11, 17, 7, 21, 3, 21, 9, 10, 16, -7, 18], '#697c7c');
     line(c, [3, -6, 6, -3, 4, 1, 6, 4], '#627773', 1.1);
     line(c, [-19, 1, -16, -5, -13, -6], '#d1cdb1', 1.5);
+    if (moss) shape(c, [-18, 2, -15, -6, -9, -9, -4, -6, -2, -2, -8, 3, -13, 1], '#75a762');
   }
   function chest(c, kind, opened) {
     const supply = kind === 'supply',
       wooden = kind === 'crate';
-    const main = wooden ? '#ac8358' : supply ? '#6599a2' : '#d49c45',
-      bright = wooden ? '#d7ad72' : supply ? '#9bc8c5' : '#ffd170';
+    const main = wooden ? '#b88458' : supply ? '#499fb0' : '#dca23f',
+      bright = wooden ? '#e3b57d' : supply ? '#a1f4ef' : '#ffe59a';
     shadow(c, 0, 5, 22, 13);
     cornerBox(c, -21, -13, 42, 30, 4, wooden ? '#816548' : '#36494f', ink, 2);
     cornerBox(c, -19, -12, 38, 19, 3, opened ? '#233a42' : main, ink, 1.5);
@@ -379,8 +398,14 @@ const Art = (() => {
     const open = !!o.open,
       scale = (Number(o.r) || 22) / 23;
     const varied = ['tree', 'pine', 'rock'].includes(kind) ? v : 0;
-    const sprite = cached('prop/' + Number(profile.status.shadows) + '/' + kind + '/' + varied + '/' + open, 82, 82, ctx => {
-      if (kind === 'pine') conifer(ctx, v);else if (kind === 'tree') broadleaf(ctx, v);else if (kind === 'rock') boulder(ctx, v);else if (['chest', 'supply', 'crate'].includes(kind)) chest(ctx, kind, open);else hardware(ctx, kind, open);
+    const tropical = (kind === 'tree' || kind === 'rock') && o.x < 4950 && o.y < 5350;
+    const sprite = cached('prop/' + Number(profile.status.shadows) + '/' + kind + '/' + varied + '/' + open + '/' + tropical, 82, 82, ctx => {
+      if (kind === 'pine') conifer(ctx, v);
+      else if (kind === 'tree' && tropical && v < 3) palm(ctx, v);
+      else if (kind === 'tree') broadleaf(ctx, v);
+      else if (kind === 'rock') boulder(ctx, v, tropical);
+      else if (['chest', 'supply', 'crate'].includes(kind)) chest(ctx, kind, open);
+      else hardware(ctx, kind, open);
     });
     stamp(c, sprite, o.x, o.y, scale);
     if ((kind === 'chest' || kind === 'supply') && !open) {
@@ -444,17 +469,24 @@ const Art = (() => {
   }
   function vehicle(c, v, time = 0) {
     const colors = {
-      car: '#d98258',
-      truck: '#8b9b70',
-      rover: '#b3a36a',
-      boat: '#5d9fa1',
-      bike: '#d3975e'
+      car: '#ec826f',
+      truck: '#809c78',
+      rover: '#cfb873',
+      boat: '#4dbcc2',
+      bike: '#eaa66a'
     };
     const kind = v.kind || v.type || 'car',
       co = v.color || colors[kind] || colors.car;
     withOrigin(c, v.x, v.y, v.angle || 0, () => {
-      if (kind === 'boat' && Math.abs(v.speed || 0) > 5) {
-        for (let n = 0; n < 3; n++) line(c, [-19 - n * 5, -11 - n * 2, -25 - n * 6, -8, -26 - n * 8, 0, -25 - n * 6, 8, -19 - n * 5, 11 + n * 2], 'rgba(198,248,241,.48)', 1);
+      if (profile.status.atmosphere && kind === 'boat' && Math.abs(v.speed || 0) > 5) {
+        const wake = time * 10 % 6;
+        for (let n = 0; n < 3; n++) {
+          const x = -24 - n * 7 - wake;
+          line(c, [x + 5, -10 - n * 2, x, -6, x - 3, 0, x, 6, x + 5, 10 + n * 2], '#cbfff4a8', 1.4);
+        }
+      }
+      if (profile.status.lighting && v.driver) {
+        shape(c, [16, -9, 54, -19, 54, 19, 16, 9], '#fff7b929');
       }
       shadow(c, 0, 0, kind === 'bike' ? 18 : 28, kind === 'bike' ? 7 : 13);
       stamp(c, cached('vehicle/' + kind + '/' + co, 84, 48, ctx => vehicleBody(ctx, kind, co)), 0, 0);
@@ -472,6 +504,7 @@ const Art = (() => {
     withOrigin(c, s.x, s.y, (s.rot || 0) * Math.PI / 2, () => {
       const [base, light, dark] = material;
       function panel(x, y, w, h) {
+        box(c, x + 2, y + 3, w, h, dark);
         cornerBox(c, x, y, w, h, 2, base, dark, 2);
         line(c, [x + 2, y + h - 1, x + w - 2, y + h - 1], dark, 2);
         line(c, [x + 3, y + 2, x + w - 3, y + 2], light, 1.5);
@@ -490,14 +523,15 @@ const Art = (() => {
       }
       if (kind === 'wall') {
         if (edit === 1) {
-          panel(-31, -6, 17, 12);
-          panel(12, -6, 19, 12);
-          line(c, [-13, -6, 1, -20], light, 3);
+          panel(-31, -4, 15, 8);
+          panel(16, -4, 15, 8);
+          line(c, [-16, -4, -5, -17], light, 2);
         } else if (edit === 2) {
-          panel(-31, -6, 21, 12);
-          panel(9, -6, 22, 12);
-          box(c, -10, -1, 19, 3, '#a4d5d4');
-        } else panel(-31, -6, 62, 12);
+          panel(-31, -4, 14, 8);
+          panel(17, -4, 14, 8);
+          box(c, -17, -1, 34, 3, '#a4d5d4');
+        } else panel(-31, -4, 62, 8);
+        if (s.hp < s.maxHp * .55) line(c, [-21, -5, -17, -2, -24, 0, -19, 4], ink, 1.5);
       } else {
         c.globalAlpha *= kind === 'roof' ? .87 : .9;
         panel(-30, -30, 60, 60);
@@ -523,9 +557,9 @@ const Art = (() => {
     const t = time || 0;
     const rarity = typeof l.rarity === 'number' ? l.rarity : ['comune', 'non comune', 'raro', 'epico', 'leggendario', 'mitico', 'esotico'].indexOf(String(l.rarity || '').toLowerCase());
     const co = l.color || rarityColors[rarity] || rarityColors[0];
-    const bob = Math.sin(t * 3 + l.x * .12) * 1.4;
+    const bob = motionReduced() ? 0 : Math.sin(t * 3 + l.x * .12) * 1.7;
     oval(c, l.x, l.y + 5, 9, 4, 'rgba(27,48,50,.22)');
-    oval(c, l.x, l.y + 4, 9, 3.3, null, co, .8);
+    oval(c, l.x, l.y + 4, 11, 4.3, null, co, 1.35);
     const id = l.id === 'materials' ? l.mat || 'wood' : l.id || 'ammo';
     const sprite = cached('loot/' + id + '/' + co, 46, 46, ctx => {
       ctx.rotate(-.27);

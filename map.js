@@ -98,6 +98,9 @@ class Island {
     this.makeProps();
     this.expandWorld(legacy);
     if (custom) applyCustomMap(this, custom);
+    this.terrainMaterial = neoTerrainMaterial(this);
+    this.roofCache = new Map();
+    this.roofPixels = 0;
     this.makeAtlas();
   }
   rand() {
@@ -569,79 +572,95 @@ class Island {
     this.routeCache.set(key, {path: result, length});
     return acceptable(length) ? result.slice() : [];
   }
-  paintTerrain(c) {
-    const S=this.size;
-    c.fillStyle='#327d88'; c.fillRect(0,0,S,S); c.lineJoin='round'; c.lineCap='round';
-    for (const coast of this.coasts) {this.trace(c,coast); c.strokeStyle='#e0cf9a'; c.lineWidth=72; c.stroke();}
-    for (const coast of this.coasts) this.fill(c,coast,'#91aa74');
+  paintTerrain(c, detail = 0, view = {x: 0, y: 0, w: this.size, h: this.size}) {
+    const {size, terrainMaterial: {land}} = this;
+    c.fillStyle = NEO_WATER;
+    c.fillRect(0, 0, size, size);
+    c.lineJoin = c.lineCap = 'round';
+    for (const [width, color] of [[255, '#238ba0'], [165, '#36b1b2'], [98, '#78d6c3'], [83, '#eaf2cb'], [63, '#edcf93'], [32, NEO_CLIFF]]) {
+      c.lineWidth = width;
+      c.strokeStyle = color;
+      c.stroke(land);
+    }
     c.save();
-    c.beginPath();
-    for (const coast of this.coasts) {
-      c.moveTo(...coast[0]);
-      for (let i = 1; i < coast.length; i++) c.lineTo(...coast[i]);
-      c.closePath();
+    c.clip(land);
+    c.fillStyle = NEO_GRASS;
+    c.fill(land);
+
+    for (const [x, y, rx, ry] of [[840,1390,330,265],[1070,985,300,220],[1140,2570,220,365],[2050,875,225,230],
+      [2540,1970,210,195],[1890,2785,310,175],[2770,2810,120,220],[3040,2070,216,190]]) {
+      const shade = c.createRadialGradient(x * 4, y * 4, 90, x * 4, y * 4, rx * 4);
+      shade.addColorStop(0, '#267a62');
+      shade.addColorStop(1, '#267a6200');
+      this.oval(c, x * 4, y * 4, rx * 4, ry * 4, shade);
     }
-    c.clip();
-    for (const [x,y,rx,ry] of [[840,1390,330,265],[1070,985,300,220],[1140,2570,220,365],[2050,875,225,230],[2540,1970,210,195],[1890,2785,310,175],[2770,2810,120,220],[3040,2070,216,190]])
-      this.oval(c,x*4,y*4,rx*4,ry*4,'#769968');
-    for (const [x,y] of [[1800,2650],[2350,1450],[1200,2130]]) {
-      c.fillStyle='#c2b881'; c.fillRect(x*4-340,y*4-230,680,460);
-      c.strokeStyle='#a89d6d'; c.lineWidth=8;
-      for (let row=-180;row<=180;row+=48) this.stroke(c,[[x*4-320,y*4+row],[x*4+320,y*4+row]],8,'#a89d6d');
+    for (const [x, y] of [[1800,2650],[2350,1450],[1200,2130]]) {
+      c.fillStyle = '#c9aa72';
+      c.fillRect(x * 4 - 340, y * 4 - 230, 680, 460);
+      for (let row = -180; row <= 180; row += 48) this.stroke(c, [[x * 4 - 320, y * 4 + row], [x * 4 + 320, y * 4 + row]], 8, '#9f8456');
     }
-    for(const h of this.ridges) {this.oval(c,h.x,h.y,h.rx,h.ry,h.hue==='warm'?'#a7a483':'#9da98a'); this.oval(c,h.x,h.y,h.rx*.7,h.ry*.7,'#acb197');}
-    paintFrontierTerrain(this,c);
+    paintFrontierTerrain(this, c);
+    for (const ridge of this.ridges) if (!ridge.custom && this.visible(ridge, view, Math.max(ridge.rx, ridge.ry))) paintNeoRidge(this, c, ridge);
+    paintNeoSiteGround(this, c, view);
+    if (detail) neoGroundTexture(this, c, detail);
     c.restore();
-    for (const water of this.waterways || []) this.stroke(c,water.p,water.width,'#56a49c');
-    this.stroke(c,this.river,368,'#56a49c');
-    this.oval(c,1940*4,1735*4,231*4,178*4,'#56a49c');
+
+    for (const water of this.waterways || []) paintNeoWatercourse(this, c, water.p, water.width);
+    paintNeoWatercourse(this, c, this.river, 368);
+    const lx = 7760, ly = 6940;
+    this.oval(c, lx, ly, 931, 719, '#68d4c3');
+    this.oval(c, lx, ly, 897, 684, '#3bb9b4');
+    this.oval(c, lx + 34, ly - 20, 800, 570, '#238b9e');
+    this.oval(c, lx + 108, ly - 44, 688, 460, '#217d95');
     for (const p of this.landPads || []) {
-      this.oval(c, p.x, p.y, p.rx + 13, p.ry + 13, '#86b4a1');
-      this.oval(c, p.x, p.y, p.rx, p.ry, p.color);
+      this.oval(c, p.x, p.y, p.rx + 15, p.ry + 15, '#7bdbc2');
+      this.oval(c, p.x, p.y, p.rx, p.ry, '#d6c984');
+      this.oval(c, p.x, p.y, p.rx * .9, p.ry * .84, p.color);
     }
     drawCustomTerrain(this, c);
-    for(const road of this.roads) {this.stroke(c,road.p,road.w+20,'#c5bc9b'); this.stroke(c,road.p,road.w,road.dirt?'#c9bc90':'#606d6b'); if(!road.dirt){c.setLineDash([48,72]); this.stroke(c,road.p,5,'#d7cb9e'); c.setLineDash([]);}}
+    if (detail) paintNeoLots(this, c, view);
+    for (const road of this.roads) {
+      this.stroke(c, road.p, road.w + 18, road.dirt ? '#a49163' : '#aaae95');
+      this.stroke(c, road.p, road.w, road.dirt ? '#d0b783' : '#455b66');
+      if (!road.dirt) {
+        c.setLineDash([48, 72]);
+        this.stroke(c, road.p, 5, '#dce4c1');
+        c.setLineDash([]);
+      }
+    }
     for (const bridge of this.bridges) {
-      this.stroke(c,bridge.points,bridge.width+16,'#536e69');
-      this.stroke(c,bridge.points,bridge.width,'#a79478');
+      this.stroke(c, bridge.points, bridge.width + 16, '#365d66');
+      this.stroke(c, bridge.points, bridge.width, '#b8a17d');
+      if (!detail) continue;
+      const [[x, y], [ex, ey]] = bridge.points;
+      const length = Math.hypot(ex - x, ey - y);
+      if (!length) continue;
+      const nx = (y - ey) / length * bridge.width * .42, ny = (ex - x) / length * bridge.width * .42;
+      c.save();
+      c.setLineDash([3, 10]);
+      this.stroke(c, bridge.points, bridge.width * .84, '#947a60');
+      c.setLineDash([]);
+      for (const sign of [-1, 1]) this.stroke(c,
+        [[x + sign * nx, y + sign * ny], [ex + sign * nx, ey + sign * ny]], 4, '#e8daab');
+      c.restore();
     }
   }
-  terrainChunk(cx,cy) {
-    const key=cx+','+cy;
-    if(this.chunkCache.has(key)) {const cached=this.chunkCache.get(key); this.chunkCache.delete(key); this.chunkCache.set(key,cached); return cached;}
-    const canvas=this.surface(this.chunkSize),c=canvas.getContext('2d',{alpha:false});
-    c.translate(-cx*this.chunkSize,-cy*this.chunkSize); this.paintTerrain(c);
-    this.chunkCache.set(key,canvas);
-    if(this.chunkCache.size>80) this.chunkCache.delete(this.chunkCache.keys().next().value);
+  terrainChunk(cx, cy, detail = 2) {
+    const key = cx + ',' + cy;
+    const cached = this.chunkCache.get(key);
+    if (cached?.detail === detail) {
+      this.chunkCache.delete(key);
+      this.chunkCache.set(key, cached);
+      return cached.canvas;
+    }
+    const canvas = cached?.canvas || this.surface(this.chunkSize);
+    const c = canvas.getContext('2d', {alpha: false});
+    c.setTransform(1, 0, 0, 1, -cx * this.chunkSize, -cy * this.chunkSize);
+    this.paintTerrain(c, detail, {x: cx * this.chunkSize, y: cy * this.chunkSize, w: this.chunkSize, h: this.chunkSize});
+    this.chunkCache.delete(key);
+    this.chunkCache.set(key, {canvas, detail});
+    if (this.chunkCache.size > 48) this.chunkCache.delete(this.chunkCache.keys().next().value);
     return canvas;
-  }
-  drawRidge(c, m) {
-    const warm = m.hue === 'warm';
-    const colors = warm ? ['#8e9b71', '#a4a481', '#908d79', '#b9ac8e', '#908979', '#c6b59b', '#aaa18b', '#d3c4a4'] : ['#8d9d76', '#a2ad8d', '#8a9988', '#b4b8a0', '#84938a', '#c3c4ae', '#a4afa0', '#d3d0b8'];
-    const n = 19,
-      noise = Array.from({
-        length: n
-      }, () => this.between(.81, 1.13));
-    const ring = (scale, offset) => Array.from({
-      length: n
-    }, (_, i) => {
-      const a = i * Math.PI * 2 / n;
-      return [m.x + Math.cos(a) * m.rx * noise[i] * scale + offset * .3, m.y + Math.sin(a) * m.ry * noise[i] * scale - offset];
-    });
-    for (let i = 0; i < colors.length; i++) {
-      const s = [1.11, 1.04, .89, .86, .61, .58, .35, .32][i],
-        off = [-8, 0, 9, 16, 19, 30, 36, 43][i];
-      this.fill(c, ring(s, off), colors[i]);
-    }
-    for (let i = 0; i < 26; i++) {
-      const a = this.rand() * Math.PI * 2,
-        s = this.between(.38, .96),
-        x = m.x + Math.cos(a) * m.rx * .85 * s,
-        y = m.y + Math.sin(a) * m.ry * .85 * s,
-        sz = this.between(5, 14);
-      this.fill(c, [[x - sz, y + 4], [x - 3, y - sz * .7], [x + sz, y], [x + sz * .4, y + sz * .3]], warm ? '#958c7c' : '#8c998d');
-      this.fill(c, [[x - sz, y + 4], [x - 3, y - sz * .7], [x + sz * .3, y - 2]], warm ? '#d2bd9e' : '#cbd1b8');
-    }
   }
   drawParking(c, x, y, w, h) {
     c.fillStyle = '#828a7d';
@@ -719,11 +738,14 @@ class Island {
   }
   drawGround(ctx, view) {
     const chunk=this.chunkSize;
-    ctx.fillStyle='#327d88'; ctx.fillRect(view.x,view.y,view.w,view.h);
-    const minX=Math.max(0,Math.floor(view.x/chunk)), minY=Math.max(0,Math.floor(view.y/chunk));
-    const maxX=Math.min(Math.ceil(this.size/chunk)-1,Math.floor((view.x+view.w)/chunk));
-    const maxY=Math.min(Math.ceil(this.size/chunk)-1,Math.floor((view.y+view.h)/chunk));
-    if (ctx.getTransform().a < .35 || (maxX - minX + 1) * (maxY - minY + 1) > 64) {
+    ctx.fillStyle = NEO_WATER;
+    ctx.fillRect(view.x, view.y, view.w, view.h);
+    const last = Math.ceil(this.size / chunk) - 1;
+    const minX = Math.max(0, Math.floor(view.x / chunk)), minY = Math.max(0, Math.floor(view.y / chunk));
+    const maxX = Math.min(last, Math.floor((view.x + view.w) / chunk));
+    const maxY = Math.min(last, Math.floor((view.y + view.h) / chunk));
+    if (minX > maxX || minY > maxY) return;
+    if (ctx.getTransform().a < .35 || (maxX - minX + 1) * (maxY - minY + 1) > 40) {
       if (!this.terrainOverview) {
         this.terrainOverview = this.surface(1024);
         const overview = this.terrainOverview.getContext('2d', {alpha: false});
@@ -734,7 +756,10 @@ class Island {
       ctx.drawImage(this.terrainOverview, 0, 0, this.size, this.size);
       return;
     }
-    for (let y=minY; y<=maxY; y++) for (let x=minX; x<=maxX; x++) ctx.drawImage(this.terrainChunk(x,y),x*chunk,y*chunk);
+    const detail = profile.status.decoration < 25 ? 0 : profile.status.decoration < 70 ? 1 : 2;
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+      ctx.drawImage(this.terrainChunk(x, y, detail), x * chunk, y * chunk);
+    }
   }
   drawBuildings(c, view, actor) {
     const nearby = this.buildingGrid.nearRect(view.x - 160, view.y - 160, view.x + view.w + 160, view.y + view.h + 160, this.visibleBuildings);
@@ -749,37 +774,11 @@ class Island {
       const inside = actor && actor.x > x - 16 && actor.x < x + w + 16 && actor.y > y - 16 && actor.y < y + h + 16;
       c.save();
       if (profile.status.shadows) {
-        c.fillStyle = 'rgba(37,54,49,.24)';
-        c.fillRect(x + 5, y + 7, w, h);
+        this.fill(c, [[x, y], [x + w, y], [x + w + 18, y + 15], [x + w + 18, y + h + 15],
+          [x + 12, y + h + 15], [x, y + h]], '#16354857');
       }
-      c.fillStyle = b.style === 'works' ? '#abb0a0' : '#bfa686';
-      c.fillRect(x, y, w, h);
-      if (inside) {
-        if (b.style === 'works') {
-          c.fillStyle = '#969c92';
-          for (let xx = x + 15; xx < x + w; xx += 25) c.fillRect(xx, y, 1, h);
-          for (let yy = y + 15; yy < y + h; yy += 25) c.fillRect(x, yy, w, 1);
-        } else {
-          for (let yy = y + 8; yy < y + h - 4; yy += 10) {
-            c.fillStyle = '#a99070';
-            c.fillRect(x + 4, yy, w - 8, 1);
-            for (let xx = x + 15 + yy % 3 * 7; xx < x + w - 7; xx += 37) c.fillRect(xx, yy, 1, 9);
-          }
-          c.fillStyle = b.style === 'wood' ? '#8b8671' : '#9d9682';
-          c.fillRect(x + w * .38, y + h * .35, w * .32, h * .3);
-          c.strokeStyle = '#b3aa8e';
-          c.lineWidth = 2;
-          c.strokeRect(x + w * .38 + 3, y + h * .35 + 3, w * .32 - 6, h * .3 - 6);
-        }
-      }
-      for (const p of b.parts) {
-        c.fillStyle = '#475951';
-        c.fillRect(p.x, p.y, p.w, p.h);
-        c.fillStyle = '#c3b9a0';
-        c.fillRect(p.x + 1, p.y + 1, Math.max(1, p.w - 2), Math.min(3, p.h - 1));
-      }
-      // Crossing the sill removes the roof for an unobstructed indoor view.
-      if (!inside) this.drawRoof(c, b);
+      if (inside) drawNeoInterior(c, b);
+      else this.drawRoof(c, b);
       if (b.sign && c.getTransform().a > .42) txt(c, b.sign, x + w / 2, y + 13, '#fff0d6', 11);
       const doorPos = {
         N: [x + w / 2, y],
@@ -803,68 +802,39 @@ class Island {
     });
   }
   drawRoof(c, b) {
-    const {
-      x,
-      y,
-      w,
-      h
-    } = b;
-    const schemes = {
-      town: ['#ac745f', '#cb8970', '#815e53'],
-      port: ['#668b8c', '#8da4a0', '#536c70'],
-      works: ['#788a8c', '#98a5a0', '#53696c'],
-      wood: ['#a28463', '#b79c72', '#756d55'],
-      field: ['#79928b', '#99a69a', '#576d64'],
-      ...FRONTIER_PALETTES
-    };
-    const [main, light, dark] = schemes[b.style];
-    c.fillStyle = '#4e5c56';
-    c.fillRect(x - 2, y - 2, w + 4, h + 4);
-    c.fillStyle = main;
-    c.fillRect(x + 2, y + 2, w - 4, h - 4);
-    c.fillStyle = light;
-    c.fillRect(x + 2, y + 2, w - 4, 4);
-    c.fillStyle = dark;
-    c.fillRect(x + 2, y + h - 5, w - 4, 4);
-    if (b.style === 'town' || b.style === 'wood') {
-      const crest = y + h * .44;
-      this.fill(c, [[x + 2, y + 2], [x + w - 2, y + 2], [x + w - 13, crest], [x + 13, crest]], light);
+    if (c.getTransform().a < .35) {
+      const [base, light, dark] = neoRoofPalette(b);
       c.fillStyle = dark;
-      c.fillRect(x + 12, crest, w - 24, 3);
-      for (let yy = y + 12; yy < y + h - 3; yy += 9) {
-        c.fillStyle = '#454c452c';
-        c.fillRect(x + 4, yy, w - 8, 1.4);
-        for (let xx = x + 10 + Math.floor((yy - y) / 9) % 2 * 7; xx < x + w - 4; xx += 17) c.fillRect(xx, yy - 5, 1.5, 5);
-      }
-      c.fillStyle = '#66685a';
-      c.fillRect(x + w * .72, y + h * .24, 11, 15);
-      c.fillStyle = '#c3b6a0';
-      c.fillRect(x + w * .72 - 1, y + h * .24 - 1, 12, 4);
-    } else {
-      for (let xx = x + 9; xx < x + w - 2; xx += 8) {
-        c.fillStyle = '#cbd3bd50';
-        c.fillRect(xx, y + 6, 1.4, h - 12);
-      }
-      const sx = x + w * .46,
-        sy = y + h * .27;
-      c.fillStyle = '#4e6669';
-      c.fillRect(sx + 2, sy + 3, Math.min(w * .38, 43), 18);
-      c.fillStyle = '#9caea3';
-      c.fillRect(sx, sy, Math.min(w * .38, 43), 17);
-      c.fillStyle = '#52757b';
-      c.fillRect(sx + 3, sy + 3, Math.min(w * .38, 43) - 6, 11);
-      c.fillStyle = '#9eb5ac';
-      c.fillRect(sx + 14, sy + 3, 2, 11);
-      c.fillStyle = '#485d60';
-      c.fillRect(x + 10, y + h * .58, 16, 14);
-      for (let j = 0; j < 3; j++) {
-        c.fillStyle = '#a6afa2';
-        c.fillRect(x + 12, y + h * .58 + 2 + j * 4, 11, 1.5);
-      }
+      c.fillRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12);
+      c.fillStyle = base;
+      c.fillRect(b.x, b.y, b.w, b.h);
+      c.fillStyle = light;
+      c.fillRect(b.x, b.y, b.w, b.h * .24);
+      return;
     }
+    const pixels = Math.ceil(b.w + 4) * Math.ceil(b.h + 4);
+    if (pixels > 128 * 1024) {
+      drawNeoRoof(this, c, b);
+      return;
+    }
+    let sprite = this.roofCache.get(b);
+    if (sprite) this.roofCache.delete(b);
+    else {
+      sprite = this.surface(Math.ceil(b.w + 4), Math.ceil(b.h + 4));
+      drawNeoRoof(this, sprite.getContext('2d'), {...b, x: 2, y: 2, palette: neoRoofPalette(b)});
+      this.roofPixels += pixels;
+    }
+    this.roofCache.set(b, sprite);
+    while (this.roofPixels > 2 * 1024 * 1024) {
+      const oldest = this.roofCache.keys().next().value;
+      const evicted = this.roofCache.get(oldest);
+      this.roofPixels -= evicted.width * evicted.height;
+      this.roofCache.delete(oldest);
+    }
+    c.drawImage(sprite, b.x - 2, b.y - 2);
   }
   makeAtlas() {
-    this.atlas = this.surface(640);
+    this.atlas = this.surface(960);
     const c = this.atlas.getContext('2d', {
         alpha: false
       }),
@@ -874,12 +844,12 @@ class Island {
     for (const p of this.props) {
       if (p.kind === 'pine' || p.kind === 'tree') {
         const r = p.r * .82;
-        this.oval(c, p.x + 3, p.y + 3, r, r * .79, '#577956');
-        this.oval(c, p.x, p.y, r * .78, r * .78, p.kind === 'pine' ? '#537e60' : '#6b915d');
-      } else if (p.kind === 'rock') this.oval(c, p.x, p.y, p.r * .7, p.r * .56, '#82897c');
+        this.oval(c, p.x + 3, p.y + 3, r, r * .79, '#316852');
+        this.oval(c, p.x, p.y, r * .78, r * .78, p.kind === 'pine' ? '#286e5b' : '#51a65f');
+      } else if (p.kind === 'rock') this.oval(c, p.x, p.y, p.r * .7, p.r * .56, '#8c9095');
     }
     this.buildings.forEach(b => this.drawRoof(c, b));
-    for (const o of this.landmarks || []) drawFrontierLandmark(c, o, 0, true);
+    for (const o of this.landmarks || []) drawFrontierLandmark(c, o);
     for (const o of this.links || []) if (!o.layer && !o.hidden) this.oval(c, o.x, o.y, 37, 37, '#8ef0eb');
   }
   drawMap(ctx, x, y, w, h) {

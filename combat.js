@@ -153,6 +153,7 @@ class CombatMatch extends Match {
     }
     this.emitBotNoise?.(a, w.blast ? 670 : 520, a);
     it.rounds--;
+    a.flashUntil = this.time + .075;
     const currentRecoil = a.recoil;
     a.recoil = Math.min(.32, a.recoil + w.kick);
     const spread = (w.spread + currentRecoil * .3) * (aimFine ? .43 : 1) * (a.crouch ? .65 : 1);
@@ -420,6 +421,7 @@ class CombatMatch extends Match {
     if (['chest', 'supply', 'bunker', 'secret'].includes(kind)) {
       if (o.open) return;
       o.open = true;
+      o.openedAt = this.time;
       this.scatter(o, kind === 'supply' ? 6 : 4, o.quality ?? 1);
       a.gold += 5;
       if (a.player) {

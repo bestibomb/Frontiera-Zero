@@ -1,4 +1,5 @@
 const GRAPHICS_PRESETS = {
+  Prestazioni: {shadows: false, particles: 0, atmosphere: false, lighting: false, animations: 10, decoration: 20, resolution: .65},
   Bassa: {shadows: false, particles: 35, atmosphere: false, lighting: false, animations: 15, decoration: 50, resolution: .8},
   Media: {shadows: true, particles: 70, atmosphere: true, lighting: true, animations: 30, decoration: 75, resolution: 1},
   Alta: {shadows: true, particles: 100, atmosphere: true, lighting: true, animations: 60, decoration: 100, resolution: 1.55},
@@ -20,7 +21,7 @@ const keyHint = action => keyLabel(profile.status.bindings[action] || action);
 function defaultSettings() {
   return {
     mode: 'solo', diff: 'Normale', quality: 'Alta', ...GRAPHICS_PRESETS.Alta,
-    fpsLimit: 0, power: false, showFps: false, debug: false,
+    fpsLimit: 0, power: false, showFps: false, debug: false, reduceMotion: false,
     volume: .62, music: true, sfx: true, touch: 'Auto', left: false,
     buttons: 1, touchRange: 28, marker: '#ff934e',
     sensitivity: 1, deadzone: .18, controller: true, bindings: {...DEFAULT_BINDINGS},
@@ -39,7 +40,7 @@ function sanitizeSettings(raw) {
   } else if (raw.quality === 'Personalizzata') {
     s.quality = raw.quality;
   }
-  for (const k of ['shadows', 'atmosphere', 'lighting', 'power', 'showFps', 'debug', 'music', 'sfx', 'left', 'controller', 'recordReplay']) {
+  for (const k of ['shadows', 'atmosphere', 'lighting', 'power', 'showFps', 'debug', 'reduceMotion', 'music', 'sfx', 'left', 'controller', 'recordReplay']) {
     if (typeof raw[k] === 'boolean') s[k] = raw[k];
   }
   for (const [k, lo, hi] of [
@@ -65,3 +66,8 @@ function sanitizeSettings(raw) {
   if (new Set(Object.values(bindings)).size === Object.keys(bindings).length) s.bindings = bindings;
   return s;
 }
+
+const reducedMotionMedia = matchMedia('(prefers-reduced-motion: reduce)');
+const motionReduced = (settings = profile.status) => settings.reduceMotion || reducedMotionMedia.matches;
+const visualTime = (time, settings = profile.status) => motionReduced(settings) ? 0 :
+  Math.floor(time * settings.animations) / settings.animations;

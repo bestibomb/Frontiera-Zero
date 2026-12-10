@@ -1,0 +1,140 @@
+:root {
+  --bg: #0c1222;
+  --panel: #151f34;
+  --line: #2b3a56;
+  --ink: #f0f7ff;
+  --muted: #a7b9cd;
+  --orange: #65e9d8;
+  --orange2: #99faea;
+  --neo-magenta: #e692f5;
+}
+
+body { background: radial-gradient(ellipse at 75% 0%, #232549 0%, transparent 52%), var(--bg); }
+.topbar { background: #10182b; border-color: var(--line); }
+.topinner { gap: clamp(10px, 1.6vw, 29px); }
+#primary { min-width: 0; overflow-x: auto; gap: clamp(14px, 1.4vw, 24px); scrollbar-width: thin; }
+#primary button { white-space: nowrap; flex: none; }
+#primary :focus-visible { outline-offset: -3px; }
+.topright { flex-shrink: 0; }
+.brand { font-family: var(--display); font-weight: 850; }
+.brand b { color: #0e2332; background: var(--orange); font-size: .78em; }
+.profileicon, .modeicon { background: #202f47; border-color: #3b5f6e; color: var(--orange2); }
+button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible {
+  outline: 2px solid #90ffee;
+  outline-offset: 3px;
+}
+
+.hero, .launchpanel, .opcard { border-radius: 14px; }
+.hero {
+  background: #23375a;
+  border-color: #52848b;
+  min-height: clamp(360px, 32vw, 490px);
+}
+.heroart {
+  background-image: url("assets/images/neo-frontiera.webp"), url("assets/images/frontiera-zero.jpg");
+  background-position: center right;
+  animation: none;
+}
+.heroshade {
+  background: linear-gradient(90deg, #0d192bed, #111e35ac 41%, #14223a21 76%),
+    linear-gradient(0deg, #101c33cb, transparent 41%);
+}
+.season { background: #c1e9e9; color: #142638; border: 1px solid #8bcacb86; }
+.neo-build {
+  position: absolute;
+  right: 20px;
+  top: 24px;
+  border: 1px solid #f1adff;
+  background: #37254be8;
+  border-radius: 4px;
+  color: #f6caff;
+  padding: 6px 9px;
+  font: 800 12px var(--mono);
+  letter-spacing: 1px;
+}
+.eyebrow { color: #a4f6e8; }
+.hero h2 {
+  font: italic 850 clamp(66px, 8.5vw, 143px)/.79 var(--display);
+  letter-spacing: -.025em;
+  margin: 16px 0 25px;
+  text-shadow: 0 5px 25px #10192a57;
+}
+.hero h2 em { color: #79f2df; }
+.maplink {
+  border-color: #84ecd1a0;
+  background: #132339db;
+  padding: 10px 14px;
+}
+.neo-news-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border-radius: 6px;
+  background: #212743;
+  color: #f2c9fa;
+  font-size: 12px;
+}
+.launchpanel {
+  background: linear-gradient(155deg, #222b46, #121b2f);
+  border-top: 2px solid #5cbabf;
+}
+.modefield, .selectwrap select { background: #192842; border-color: #3f526f; }
+.playbtn {
+  color: #142635;
+  background: linear-gradient(115deg, #a5ffe9, #62e2d9);
+  box-shadow: inset 0 -3px #389eaa, 0 6px 24px #35d7d330;
+}
+.passcard { --ground: #2a2040; --accent: #f0acf1; --fade: 42,32,64; }
+.missioncard { --ground: #142e39; --accent: #9cfae7; --fade: 20,46,57; }
+.lockercard { --ground: #1e294a; --accent: #a7c7ff; --fade: 30,41,74; }
+
+#overlay { background: #070e20b8; }
+#dialog {
+  background: #151e32;
+  border-color: #405474;
+  border-radius: 14px;
+  box-shadow: 0 24px 80px #0408129c;
+}
+.dialoghead { background: #1c2943; border-color: #3b4e6d; }
+.dialoghead h2, .panelheading h2, .mainhead h1, .sectionhead h2, .opcard h3 {
+  font-family: var(--display);
+  font-weight: 800;
+}
+.act, .modepick, .setting input, .setting select { border-color: #415475; }
+.act.hot { background: #72eddd; color: #112234; }
+.neo-news { display: grid; gap: 10px; }
+.neo-news article { border: 1px solid #37476a; background: #1d2943; border-radius: 10px; padding: 16px; }
+.neo-news h3 { margin-bottom: 5px; color: #b7faed; }
+.neo-news p { color: #d3dded; font-size: 14px; line-height: 1.55; }
+.neo-result-win { border-top: 2px solid #75f3d7; }
+.neo-result-end { border-top: 2px solid #d59de9; }
+#matchhud .hudbtn, #mapcluster > button, .slot, #phase, #contract-tracker {
+  border-color: #8db4d181;
+  background-color: #132238df;
+}
+#mapcluster > button { border-radius: 15px; }
+.slot.sel, .slot.active { outline: 2px solid #8af6e1; }
+.atlas, .map-editor canvas, .replay-canvas { background: #176a81; border-color: #4a778b; border-radius: 8px; }
+.atlas-toolbar { flex-wrap: wrap; }
+#atlas-zoom { min-width: 4ch; text-align: center; color: #a2fae6; font: 700 13px var(--mono); }
+.foot { gap: 14px; }
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important;
+  scroll-behavior: auto !important;
+}
+@media (max-width: 760px) {
+  #primary { padding-bottom: 2px; }
+  .hero { min-height: 325px; }
+  .hero h2 { font-size: clamp(62px, 13vw, 95px); }
+  .neo-build { top: 16px; right: 16px; }
+}
+@media (max-width: 480px) {
+  .hero { min-height: 285px; }
+  .heroart { background-position: 70% center; }
+  .neo-news-button { font-size: 11px; }
+  .foot { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; flex-direction: column; }
+  .foot button { min-height: 32px; }
+}

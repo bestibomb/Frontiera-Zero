@@ -149,7 +149,7 @@ const AscentUI = (() => {
   }
   function cosmeticCanvas(item, outfit) {
     const canvas = $('ascent-preview'), ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = motionReduced();
     const draw = stamp => {
       if (!canvas.isConnected) return;
       const t = reduced ? 0 : stamp / 1000;
@@ -556,7 +556,7 @@ const AscentUI = (() => {
   function result(g) {
     const r = g.reward, stats = r.stats || {}, outfit = g.player.outfit;
     const effect = g.result.win && outfit?.victory;
-    const before = '<div class="ascent-result-hero' + (effect ? ' ascent-victory' : '') + '" style="' + (effect ? shade(effect) : '') + '">' +
+    const before = '<div class="ascent-result-hero' + (g.result.win ? ' neo-result-win' : ' neo-result-end') + (effect ? ' ascent-victory' : '') + '" style="' + (effect ? shade(effect) : '') + '">' +
       (effect ? mark(effect) : '') + '<strong>#' + g.place + '</strong><p>' + h(g.result.reason) + '</p></div>';
     let body = before + identity(profile.s, outfit) + grid([['Eliminazioni', fmt(stats.kills ?? g.player.kills)],
       ['Assist', fmt(stats.assists ?? g.ascentJournal.stats.assists)], ['Danni', fmt(stats.damage ?? g.ascentJournal.stats.damage)], ['Durata', timeText(g.time)],
@@ -588,12 +588,13 @@ const AscentUI = (() => {
   }
   function screenLoading(ctx, g, w, h) {
     const item = g.player.outfit?.loading;
-    if (!item || g.time >= 1.65 || g.player.state !== 'bus') return;
+    if (g.time >= 1.65 || g.player.state !== 'bus') return;
     ctx.save();
     ctx.globalAlpha = g.time > 1.3 ? (1.65 - g.time) / .35 : 1;
-    artwork(ctx, w, h, ...item.colors, g.time);
+    const colors = item?.colors || ['#1a2851', '#82f5e1', '#29375f'];
+    artwork(ctx, w, h, ...colors, visualTime(g.time));
     txt(ctx, 'SCHIERAMENTO', w / 2, h * .78, '#ffffff', 28);
-    txt(ctx, item.name, w / 2, h * .84, item.colors[1], 15);
+    txt(ctx, item?.name || 'NEO FRONTIERA · 2.0 TEST', w / 2, h * .84, colors[1], 15);
     ctx.restore();
   }
   function action(command) {

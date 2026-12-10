@@ -216,24 +216,25 @@ function drawReplay(p) {
   if (tracked) [p.x, p.y] = tracked;
   const view = {x: p.x - width / (2 * p.zoom), y: p.y - height / (2 * p.zoom), w: width / p.zoom, h: height / p.zoom};
   const seen = (x, y) => x > view.x - 100 && y > view.y - 100 && x < view.x + view.w + 100 && y < view.y + view.h + 100;
-  const t = p.position / 1000;
+  const t = p.position / 1000, animationTime = visualTime(t);
   c.setTransform(p.zoom, 0, 0, p.zoom, -view.x * p.zoom, -view.y * p.zoom);
   const layer = tracked?.[6] || '';
   const room = p.island.layers?.get(layer);
   if (room) drawFrontierRoom(c, room, view);
   else {
     p.island.drawGround(c, view);
+    drawNeoWater(c, p.island, view, animationTime, profile.status);
     p.island.drawBuildings(c, view, {x: p.x, y: p.y});
-    drawFrontierScenery(c, p.island, o => seen(o.x, o.y), t, profile.status);
+    drawFrontierScenery(c, p.island, o => seen(o.x, o.y), animationTime, profile.status);
   }
   for (const o of p.props.nearRect(view.x - 100, view.y - 100, view.x + view.w + 100, view.y + view.h + 100, p.objects)) {
     if ((o.layer || '') === layer && seen(o.x, o.y) && (!o.decorative || o.decorationRank < profile.status.decoration) &&
-        !drawFrontierDevice(c, o, t)) Art.prop(c, o, t);
+        !drawFrontierDevice(c, o, animationTime)) Art.prop(c, o, animationTime);
   }
   for (const [x, y, kind, mat, rot, edit, hp] of builds) {
     if (!room && seen(x, y)) Art.build(c, {x, y, kind: PARTS[kind], mat: MATERIAL[mat], rot, edit, hp, maxHp: 100});
   }
-  for (const [x, y, angle, kind] of vehicles) if (!room && seen(x, y)) Art.vehicle(c, {x, y, angle: angle / 100, kind: replayVehicles[kind]}, t);
+  for (const [x, y, angle, kind] of vehicles) if (!room && seen(x, y)) Art.vehicle(c, {x, y, angle: angle / 100, kind: replayVehicles[kind]}, animationTime);
   if (!room && !p.item.sandbox && t < 18) {
     Art.bus(c, 3160 + Math.min(1, t / 16) * 9320, 9120 - Math.min(1, t / 16) * 4560, -.45, t);
   }
@@ -243,8 +244,8 @@ function drawReplay(p) {
     const [x, y, angle, status, weapon, lift] = a, [name, color, team, glider, bag] = actors[id];
     const actor = {x, y: y - lift * .5, angle: angle / 100, name, color, glider, bag, weapon: replayWeapons[weapon],
       walk: !!(status & 32), crouch: !!(status & 16), down: !!(status & 8)};
-    Art.actor(c, actor, t, {player: id === 0, ally: team === actors[0][2]});
-    if (status & 2) Art.glider(c, actor, t);
+    Art.actor(c, actor, animationTime, {player: id === 0, ally: team === actors[0][2]});
+    if (status & 2) Art.glider(c, actor, animationTime);
     if (p.zoom >= .4) txt(c, name, actor.x, actor.y - 23);
   }
   if (!p.item.sandbox) dot(c, storm[0], storm[1], storm[2], null, '#ba97eb', 4 / p.zoom);

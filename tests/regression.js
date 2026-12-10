@@ -17,12 +17,13 @@
   Math.random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   profile.status.recordReplay = false;
 
-  await test('Avvio file://, asset e script locali', async () => {
-    check(location.protocol === 'file:', 'Protocollo differente');
+  await test('Avvio, asset e script locali', async () => {
+    check(location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname), 'Origine di test non locale');
     check($('lobby').hidden === false, 'Lobby non visibile');
+    const local = url => url.startsWith('file:') || url.startsWith('data:') || new URL(url).origin === location.origin;
     const requests = performance.getEntriesByType('resource').map(e => e.name);
-    check([...document.scripts].some(p => p.src.endsWith('/game.js')) && requests.every(p => p.startsWith('file:') || p.startsWith('data:')),
-      'Risorsa di rete inattesa: ' + requests.filter(p => !p.startsWith('file:') && !p.startsWith('data:')).join(', '));
+    check([...document.scripts].some(p => p.src.endsWith('/game.js')) && requests.every(local),
+      'Risorsa di rete inattesa: ' + requests.filter(p => !local(p)).join(', '));
     await document.fonts.ready;
     check(document.fonts.check('16px "Barlow Condensed"'), 'Font non caricato');
   });
